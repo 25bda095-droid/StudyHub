@@ -216,6 +216,7 @@ const Pomodoro = (() => {
   }
 
   function skipPhase() {
+    const wasRunning = isRunning;
     clearInterval(tickTimer);
     isRunning = false;
     isCompleting = false;
@@ -224,6 +225,10 @@ const Pomodoro = (() => {
     remainingSeconds = (isBreak ? breakMinutes : focusMinutes) * 60;
     persistTimerState();
     updateDisplay();
+
+    if (wasRunning || Storage.get('settings').autoStartBreak) {
+      startTimer();
+    }
   }
 
   function syncFromDeadline() {
