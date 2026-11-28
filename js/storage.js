@@ -18,6 +18,7 @@ const Storage = (() => {
       youtubeApiKey: '',
       pomodoroPreset: '25/5',
       autoStartBreak: true,
+      autoStartMigrated: true,
     },
     pomodoro: {
       totalSessions: 0,
@@ -51,7 +52,14 @@ const Storage = (() => {
     try {
       const raw = localStorage.getItem(KEYS[key]);
       if (!raw) return JSON.parse(JSON.stringify(DEFAULTS[key]));
-      return { ...JSON.parse(JSON.stringify(DEFAULTS[key])), ...JSON.parse(raw) };
+      const parsed = JSON.parse(raw);
+      const merged = { ...JSON.parse(JSON.stringify(DEFAULTS[key])), ...parsed };
+      if (key === 'settings' && !parsed.autoStartMigrated) {
+        merged.autoStartBreak = true;
+        merged.autoStartMigrated = true;
+        localStorage.setItem(KEYS.settings, JSON.stringify(merged));
+      }
+      return merged;
     } catch {
       return JSON.parse(JSON.stringify(DEFAULTS[key]));
     }

@@ -216,19 +216,13 @@ const Pomodoro = (() => {
   }
 
   function skipPhase() {
-    const wasRunning = isRunning;
     clearInterval(tickTimer);
     isRunning = false;
     isCompleting = false;
     endTime = 0;
     isBreak = !isBreak;
     remainingSeconds = (isBreak ? breakMinutes : focusMinutes) * 60;
-    persistTimerState();
-    updateDisplay();
-
-    if (wasRunning || Storage.get('settings').autoStartBreak) {
-      startTimer();
-    }
+    startTimer();
   }
 
   function syncFromDeadline() {
