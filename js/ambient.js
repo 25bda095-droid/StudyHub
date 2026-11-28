@@ -23,7 +23,7 @@ const Ambient = (() => {
     { id: 'pink',     name: 'Pink Noise',   icon: '🩷' },
     { id: 'white',    name: 'White Noise',  icon: '⚪' },
     { id: 'rain',     name: 'Rain',         icon: '🌧️' },
-    { id: 'thunder',  name: 'Thunderstorm', icon: '⛈️' },
+    { id: 'thunder',  name: 'Lightning',    icon: '⚡' },
     { id: 'forest',   name: 'Forest Birds', icon: '🌳' },
     { id: 'fire',     name: 'Fireplace',    icon: '🔥' },
     { id: 'ocean',    name: 'Ocean Waves',  icon: '🌊' },
@@ -437,58 +437,84 @@ const Ambient = (() => {
     return [src];
   }
 
-  function triggerThunderClap(ctx, dest) {
+  function triggerLightningStrike(ctx, dest) {
     const now = ctx.currentTime;
-    const dur = 3.4;
+    const isClose = Math.random() > 0.35;
 
-    // 1. Audible crack + rolling thunder noise burst (80Hz - 420Hz)
-    const clapBuf = createNoiseBuffer(ctx, 'brown');
-    const clapSrc = ctx.createBufferSource();
-    clapSrc.buffer = clapBuf;
+    // 1. Sharp electrical lightning crack / snap (only prominent on closer strikes)
+    const crackDur = isClose ? 0.18 : 0.1;
+    const crackBuf = createNoiseBuffer(ctx, 'white');
+    const crackSrc = ctx.createBufferSource();
+    crackSrc.buffer = crackBuf;
 
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(520, now);
-    lp.frequency.exponentialRampToValueAtTime(110, now + dur);
+    const crackBp = ctx.createBiquadFilter();
+    crackBp.type = 'bandpass';
+    crackBp.frequency.setValueAtTime(isClose ? 2400 : 1500, now);
+    crackBp.Q.value = 0.75;
 
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.01, now);
-    g.gain.linearRampToValueAtTime(1.15, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.45, now + 0.7);
-    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    const crackGain = ctx.createGain();
+    crackGain.gain.setValueAtTime(0.01, now);
+    crackGain.gain.linearRampToValueAtTime(isClose ? 1.4 : 0.55, now + 0.008);
+    crackGain.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
 
-    clapSrc.connect(lp).connect(g).connect(dest);
-    clapSrc.start(now);
-    clapSrc.stop(now + dur + 0.05);
+    crackSrc.connect(crackBp).connect(crackGain).connect(dest);
+    crackSrc.start(now);
+    crackSrc.stop(now + crackDur + 0.02);
 
-    // 2. Audible low-mid warmth (75Hz - 110Hz triangle wave for laptop/phone speakers)
+    // 2. Main thunder boom + rolling echoes (pure lightning/thunder, zero continuous rain)
+    const layers = [
+      { delay: 0.03, dur: 2.4, startFreq: 680, endFreq: 115, peak: 1.35 },
+      { delay: 0.45, dur: 2.6, startFreq: 380, endFreq: 95,  peak: 0.85 },
+      { delay: 1.15, dur: 2.8, startFreq: 240, endFreq: 75,  peak: 0.55 },
+    ];
+
+    layers.forEach(layer => {
+      const t0 = now + layer.delay;
+      const buf = createNoiseBuffer(ctx, 'brown');
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(layer.startFreq, t0);
+      lp.frequency.exponentialRampToValueAtTime(layer.endFreq, t0 + layer.dur);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.005, t0);
+      g.gain.linearRampToValueAtTime(layer.peak, t0 + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + layer.dur);
+
+      src.connect(lp).connect(g).connect(dest);
+      src.start(t0);
+      src.stop(t0 + layer.dur + 0.05);
+    });
+
+    // 3. Low-mid punch audible on laptop & phone speakers
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(105, now);
-    osc.frequency.exponentialRampToValueAtTime(62, now + 1.8);
+    osc.frequency.setValueAtTime(120 + Math.random() * 25, now + 0.02);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 1.6);
     const og = ctx.createGain();
-    og.gain.setValueAtTime(0.01, now);
-    og.gain.linearRampToValueAtTime(0.42, now + 0.1);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+    og.gain.setValueAtTime(0.01, now + 0.02);
+    og.gain.linearRampToValueAtTime(0.45, now + 0.08);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 1.7);
     osc.connect(og).connect(dest);
-    osc.start(now);
-    osc.stop(now + 2.25);
+    osc.start(now + 0.02);
+    osc.stop(now + 1.75);
   }
 
   function createThunder(ctx, dest) {
-    const rainNodes = createRain(ctx, dest);
-    // Fire an immediate thunder clap so user hears thunder right away
+    // Pure lightning & rolling thunder (no rain loop — mix Rain separately or use Storm preset)
     const firstTimeout = setTimeout(() => {
-      if (sounds.thunder && sounds.thunder.playing) triggerThunderClap(ctx, dest);
-    }, 250);
+      if (sounds.thunder && sounds.thunder.playing) triggerLightningStrike(ctx, dest);
+    }, 80);
 
     const rumbleInterval = setInterval(() => {
       if (!sounds.thunder || !sounds.thunder.playing) { clearInterval(rumbleInterval); return; }
-      triggerThunderClap(ctx, dest);
-    }, 5500 + Math.random() * 4500);
+      triggerLightningStrike(ctx, dest);
+    }, 4000 + Math.random() * 3500);
 
     return [
-      ...rainNodes,
       { stop: () => { clearTimeout(firstTimeout); clearInterval(rumbleInterval); } },
     ];
   }
