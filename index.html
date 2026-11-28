@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyHub — Your Personal Study & Research Command Center</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+</head>
+<body>
+  <!-- ═══════════ TOP NAV ═══════════ -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo">🧠 StudyHub</span>
+      <span class="cache-badge" title="All data saved locally in your browser cache (localStorage). Export JSON regularly for backup.">💾 Local Cache</span>
+    </div>
+    <nav class="topbar-nav">
+      <button class="nav-btn active" data-section="planner">📋 Planner</button>
+      <button class="nav-btn" data-section="study">📚 Study</button>
+      <button class="nav-btn" data-section="projects">🔬 Projects</button>
+    </nav>
+    <div class="topbar-right">
+      <button class="icon-btn" id="export-btn" title="Export Backup JSON (Ctrl+E)">💾</button>
+      <button class="icon-btn" id="import-btn" title="Import Backup JSON (Ctrl+I)">📂</button>
+      <button class="icon-btn" id="theme-toggle" title="Toggle Theme (Ctrl+D)">🌙</button>
+      <button class="icon-btn" id="settings-btn" title="Settings & Cache Info">⚙️</button>
+    </div>
+  </header>
+  <input type="file" id="import-file" accept=".json" style="display:none">
+
+  <!-- ═══════════ SETTINGS MODAL ═══════════ -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Settings & Cache</h2>
+        <button class="close-btn" data-close="settings-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label>YouTube Data API v3 Key (optional)</label>
+          <input type="text" id="yt-api-key" placeholder="AIzaSy... (from Google Cloud Console)">
+          <small>Optional: Leave empty to use built-in keyless extraction (Piped, Invidious & CORS fallback).</small>
+        </div>
+        <div class="setting-group">
+          <label>Default Pomodoro Preset</label>
+          <select id="default-preset">
+            <option value="25/5">Classic (25m Focus / 5m Break)</option>
+            <option value="40/10">Extended Flow (40m Focus / 10m Break)</option>
+            <option value="60/20">Deep Work (60m Focus / 20m Break)</option>
+          </select>
+        </div>
+        <div class="setting-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="auto-start-break"> Auto-start break / next session timer
+          </label>
+        </div>
+        <div class="setting-group storage-info">
+          <label>Browser Cache Usage (localStorage)</label>
+          <div class="storage-bar"><div class="storage-fill" id="storage-fill"></div></div>
+          <small id="storage-text">Calculating...</small>
+        </div>
+        <div class="setting-group data-actions">
+          <label>Starter Pack & Reset</label>
+          <div class="btn-row">
+            <button class="btn btn-secondary btn-sm" id="load-sample-btn">🚀 Load ML/DL/RAG Sample Plan</button>
+            <button class="btn btn-danger btn-sm" id="clear-all-btn">🗑️ Clear All Cache</button>
+          </div>
+          <small>Tip: Export a JSON backup before clearing browser history or switching devices.</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="save-settings">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ MAIN CONTENT ═══════════ -->
+  <main class="main-content">
+
+    <!-- ════════ SECTION 1: PLANNER ════════ -->
+    <section id="planner" class="dashboard active">
+      <div class="dashboard-grid planner-grid">
+
+        <!-- Pomodoro Timer -->
+        <div class="card pomodoro-card">
+          <div class="card-header-row">
+            <h3>🍅 Pomodoro Timer</h3>
+            <span class="focus-science-tip" id="preset-science-tip">Classic cadence — great for starting momentum</span>
+          </div>
+          <div class="pomodoro-presets">
+            <button class="preset-btn active" data-focus="25" data-break="5">25 / 5</button>
+            <button class="preset-btn" data-focus="40" data-break="10">40 / 10</button>
+            <button class="preset-btn" data-focus="60" data-break="20">60 / 20</button>
+            <button class="preset-btn" data-focus="custom" data-break="custom" id="custom-preset-btn">Custom</button>
+          </div>
+          <div class="custom-timer-inputs" id="custom-timer-inputs" style="display:none">
+            <label>Focus (min): <input type="number" id="custom-focus-min" min="1" max="180" value="50"></label>
+            <label>Break (min): <input type="number" id="custom-break-min" min="1" max="60" value="10"></label>
+            <button class="btn btn-primary btn-sm" id="apply-custom-timer">Apply</button>
+          </div>
+          <div class="timer-display">
+            <svg class="timer-ring" viewBox="0 0 200 200">
+              <circle class="ring-bg" cx="100" cy="100" r="90"/>
+              <circle class="ring-progress" cx="100" cy="100" r="90" id="timer-progress"/>
+            </svg>
+            <div class="timer-text">
+              <span id="timer-minutes">25</span>:<span id="timer-seconds">00</span>
+              <div class="timer-label" id="timer-label">Focus Time</div>
+            </div>
+          </div>
+          <div class="timer-controls">
+            <button class="btn btn-primary" id="timer-start">▶ Start</button>
+            <button class="btn btn-secondary" id="timer-skip" title="Skip to Break / Focus">⏭ Skip</button>
+            <button class="btn btn-secondary" id="timer-reset">↺ Reset</button>
+          </div>
+          <div class="session-count">
+            Today: <strong id="session-count">0</strong> sessions (<strong id="today-minutes">0</strong>m) | All-time: <strong id="total-sessions">0</strong>
+          </div>
+        </div>
+
+        <!-- Ambient Sounds -->
+        <div class="card ambient-card">
+          <div class="card-header-row">
+            <h3>🎵 Ambient Soundscape Mixer</h3>
+            <span class="muted-hint">Mix multiple sounds together</span>
+          </div>
+          <div class="sound-presets">
+            <button class="sound-preset-btn" data-preset="study">📖 Deep Study</button>
+            <button class="sound-preset-btn" data-preset="cozy">🔥 Cozy Cabin</button>
+            <button class="sound-preset-btn" data-preset="nature">🌳 Forest Rain</button>
+            <button class="sound-preset-btn" data-preset="night">🌙 Night Focus</button>
+            <button class="sound-preset-btn" data-preset="silence">🔇 Mute All</button>
+          </div>
+          <div class="sound-grid" id="sound-grid">
+            <!-- Dynamically populated -->
+          </div>
+          <div class="master-volume">
+            <label>🔊 Master</label>
+            <input type="range" id="master-volume" min="0" max="100" value="70">
+            <span id="master-volume-val">70%</span>
+          </div>
+        </div>
+
+        <!-- Daily Routine -->
+        <div class="card daily-card">
+          <div class="card-header-row">
+            <h3>📅 Daily Routine</h3>
+            <div class="card-inline-actions">
+              <button class="btn btn-secondary btn-sm" id="daily-template-btn" title="Add default study routine">+ Study Template</button>
+              <button class="btn btn-secondary btn-sm" id="daily-clear-done">Clear Done</button>
+            </div>
+          </div>
+          <div class="task-input-row">
+            <input type="text" id="daily-input" placeholder="Add a daily routine item (e.g., Watch 2 ML videos, Solve 2 LeetCode)..." class="task-input">
+            <input type="time" id="daily-time" class="time-input" title="Optional scheduled time">
+            <button class="btn btn-primary btn-sm" id="daily-add">+ Add</button>
+          </div>
+          <div class="task-progress">
+            <div class="progress-bar"><div class="progress-fill" id="daily-progress"></div></div>
+            <span id="daily-progress-text">0/0</span>
+          </div>
+          <ul class="task-list" id="daily-list"></ul>
+        </div>
+
+        <!-- Weekly Targets -->
+        <div class="card weekly-card">
+          <div class="card-header-row">
+            <h3>📊 Weekly Targets</h3>
+            <div class="week-selector">
+              <button class="btn btn-secondary btn-sm" id="week-prev">◀</button>
+              <span id="week-label">Week 48, 2026</span>
+              <button class="btn btn-secondary btn-sm" id="week-next">▶</button>
+            </div>
+          </div>
+          <div class="task-input-row">
+            <input type="text" id="weekly-input" placeholder="Add a weekly target..." class="task-input">
+            <select id="weekly-priority" class="priority-select" title="Priority">
+              <option value="medium">🟡</option>
+              <option value="high">🔴</option>
+              <option value="low">🟢</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="weekly-add">+ Add</button>
+          </div>
+          <div class="task-progress">
+            <div class="progress-bar"><div class="progress-fill" id="weekly-progress"></div></div>
+            <span id="weekly-progress-text">0/0</span>
+          </div>
+          <ul class="task-list" id="weekly-list"></ul>
+        </div>
+
+        <!-- Monthly Targets -->
+        <div class="card monthly-card">
+          <div class="card-header-row">
+            <h3>📆 Monthly Targets</h3>
+            <div class="month-selector">
+              <button class="btn btn-secondary btn-sm" id="month-prev">◀</button>
+              <span id="month-label">November 2026</span>
+              <button class="btn btn-secondary btn-sm" id="month-next">▶</button>
+            </div>
+          </div>
+          <div class="task-input-row">
+            <input type="text" id="monthly-input" placeholder="Add a monthly target..." class="task-input">
+            <select id="monthly-priority" class="priority-select" title="Priority">
+              <option value="medium">🟡</option>
+              <option value="high">🔴</option>
+              <option value="low">🟢</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="monthly-add">+ Add</button>
+          </div>
+          <div class="task-progress">
+            <div class="progress-bar"><div class="progress-fill" id="monthly-progress"></div></div>
+            <span id="monthly-progress-text">0/0</span>
+          </div>
+          <ul class="task-list" id="monthly-list"></ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ════════ SECTION 2: STUDY ════════ -->
+    <section id="study" class="dashboard">
+      <div class="study-layout">
+        <!-- Sidebar: Subject list -->
+        <aside class="study-sidebar">
+          <div class="sidebar-header">
+            <h3>📂 Subjects</h3>
+            <span class="muted-hint" id="overall-study-stat">0 subjects</span>
+          </div>
+          <button class="btn btn-primary btn-block" id="add-subject-btn">+ New Subject</button>
+          <ul class="subject-list" id="subject-list"></ul>
+        </aside>
+
+        <!-- Main: Subject detail -->
+        <div class="study-main" id="study-main">
+          <div class="empty-state" id="study-empty">
+            <div class="empty-icon">📚</div>
+            <h3>Select or Create a Subject</h3>
+            <p>Add subjects like Machine Learning, Deep Learning, RAG, etc. Paste YouTube playlists to auto-extract video checklists, attach research papers, and track revision.</p>
+          </div>
+
+          <div class="subject-detail" id="subject-detail" style="display:none">
+            <div class="subject-header">
+              <div>
+                <h2 id="subject-title">Subject Name</h2>
+                <div class="subject-summary" id="subject-summary">0 videos · 0 papers</div>
+              </div>
+              <div class="subject-actions">
+                <button class="btn btn-secondary btn-sm" id="edit-subject-btn">✏️ Edit</button>
+                <button class="btn btn-danger btn-sm" id="delete-subject-btn">🗑️ Delete</button>
+              </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="tabs">
+              <button class="tab-btn active" data-tab="playlists">🎬 YouTube Playlists</button>
+              <button class="tab-btn" data-tab="materials">📄 Research Papers & Materials</button>
+              <button class="tab-btn" data-tab="notes">📝 Subject Notes</button>
+            </div>
+
+            <!-- Tab: Playlists -->
+            <div class="tab-content active" id="tab-playlists">
+              <div class="playlist-add">
+                <input type="text" id="playlist-url" placeholder="Paste YouTube playlist URL (e.g. https://youtube.com/playlist?list=...)" class="task-input">
+                <button class="btn btn-primary" id="add-playlist-btn">🔗 Extract Playlist</button>
+                <button class="btn btn-secondary" id="manual-playlist-btn" title="Paste a list of video titles manually">📋 Bulk Paste</button>
+              </div>
+              <div class="playlist-loading" id="playlist-loading" style="display:none">
+                <div class="spinner"></div>
+                <span id="playlist-loading-text">Extracting videos from YouTube playlist...</span>
+              </div>
+              <div id="playlists-container"></div>
+            </div>
+
+            <!-- Tab: Materials & Research Papers -->
+            <div class="tab-content" id="tab-materials">
+              <div class="material-add">
+                <input type="text" id="material-title" placeholder="Paper / Material title..." class="task-input">
+                <input type="url" id="material-url" placeholder="arXiv / PDF / resource URL..." class="task-input">
+                <select id="material-type" class="type-select">
+                  <option value="paper">📄 Research Paper</option>
+                  <option value="scratch">🛠️ Build from Scratch</option>
+                  <option value="open-problem">🔬 Open Research Problem</option>
+                  <option value="article">📰 Article / Blog</option>
+                  <option value="book">📕 Book</option>
+                  <option value="docs">📋 Documentation</option>
+                  <option value="other">📎 Other</option>
+                </select>
+                <button class="btn btn-primary btn-sm" id="add-material-btn">+ Attach</button>
+              </div>
+              <input type="text" id="material-note-input" placeholder="Optional takeaway / open problem / what to implement from scratch..." class="task-input material-note-field">
+              <div class="material-filters" id="material-filters">
+                <button class="filter-btn active" data-mfilter="all">All</button>
+                <button class="filter-btn" data-mfilter="paper">📄 Papers</button>
+                <button class="filter-btn" data-mfilter="open-problem">🔬 Open Problems</button>
+                <button class="filter-btn" data-mfilter="scratch">🛠️ From Scratch</button>
+                <button class="filter-btn" data-mfilter="to-read">📋 To Read</button>
+                <button class="filter-btn" data-mfilter="completed">✅ Done</button>
+              </div>
+              <div id="materials-container"></div>
+            </div>
+
+            <!-- Tab: Notes -->
+            <div class="tab-content" id="tab-notes">
+              <textarea id="subject-notes" placeholder="Write formulas, intuitions, paper summaries, or experiment ideas..." class="notes-editor"></textarea>
+              <div class="notes-footer">
+                <span class="muted-hint" id="notes-char-count">0 chars</span>
+                <button class="btn btn-primary btn-sm" id="save-notes-btn">💾 Save Notes</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Subject Modal -->
+      <div class="modal-overlay" id="subject-modal">
+        <div class="modal">
+          <div class="modal-header">
+            <h2 id="subject-modal-title">➕ New Subject</h2>
+            <button class="close-btn" data-close="subject-modal">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="setting-group">
+              <label>Subject Name</label>
+              <input type="text" id="subject-name-input" placeholder="e.g., Machine Learning, Deep Learning, RAG">
+            </div>
+            <div class="setting-group">
+              <label>Accent Color</label>
+              <div class="color-picker">
+                <button class="color-opt" data-color="#4CAF50" style="background:#4CAF50"></button>
+                <button class="color-opt" data-color="#2196F3" style="background:#2196F3"></button>
+                <button class="color-opt" data-color="#FF9800" style="background:#FF9800"></button>
+                <button class="color-opt" data-color="#E91E63" style="background:#E91E63"></button>
+                <button class="color-opt" data-color="#9C27B0" style="background:#9C27B0"></button>
+                <button class="color-opt" data-color="#00BCD4" style="background:#00BCD4"></button>
+                <button class="color-opt" data-color="#FF5722" style="background:#FF5722"></button>
+                <button class="color-opt" data-color="#607D8B" style="background:#607D8B"></button>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" id="save-subject-btn">Save Subject</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual Bulk Playlist Modal -->
+      <div class="modal-overlay" id="bulk-playlist-modal">
+        <div class="modal">
+          <div class="modal-header">
+            <h2>📋 Bulk Add Playlist / Topic Checklist</h2>
+            <button class="close-btn" data-close="bulk-playlist-modal">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="setting-group">
+              <label>Playlist / Module Name</label>
+              <input type="text" id="bulk-pl-title" placeholder="e.g., 100 Days of Machine Learning">
+            </div>
+            <div class="setting-group">
+              <label>Playlist URL (optional)</label>
+              <input type="url" id="bulk-pl-url" placeholder="https://youtube.com/playlist?list=...">
+            </div>
+            <div class="setting-group">
+              <label>Topics / Video Titles (one per line, optionally "Title | URL")</label>
+              <textarea id="bulk-pl-items" rows="8" placeholder="Day 1 - What is ML?&#10;Day 2 - AI vs ML vs DL&#10;Day 3 - Types of ML | https://youtube.com/watch?v=..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" id="save-bulk-pl-btn">Add Checklist</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════ SECTION 3: PROJECTS ════════ -->
+    <section id="projects" class="dashboard">
+      <div class="projects-header">
+        <div>
+          <h2>🔬 Research & Build Projects</h2>
+          <p class="muted-hint">Track projects, build-from-scratch paper implementations, datasets, and findings.</p>
+        </div>
+        <button class="btn btn-primary" id="add-project-btn">+ New Project</button>
+      </div>
+
+      <div class="projects-grid" id="projects-grid"></div>
+
+      <div class="empty-state" id="projects-empty">
+        <div class="empty-icon">🔬</div>
+        <h3>No Projects Yet</h3>
+        <p>Create a project to store architecture ideas, research papers, tasks, and experiments.</p>
+      </div>
+
+      <!-- Project Add/Edit Modal -->
+      <div class="modal-overlay" id="project-modal">
+        <div class="modal modal-lg">
+          <div class="modal-header">
+            <h2 id="project-modal-title">➕ New Project</h2>
+            <button class="close-btn" data-close="project-modal">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="setting-group">
+              <label>Project Title</label>
+              <input type="text" id="project-title-input" placeholder="e.g., Transformer & Self-RAG From Scratch">
+            </div>
+            <div class="setting-group">
+              <label>Description / Problem Statement</label>
+              <textarea id="project-desc-input" placeholder="What are you building or researching?" rows="3"></textarea>
+            </div>
+            <div class="setting-group">
+              <label>Tags (comma-separated)</label>
+              <input type="text" id="project-tags-input" placeholder="e.g., PyTorch, From-Scratch, RAG, Research">
+            </div>
+            <div class="form-row">
+              <div class="setting-group">
+                <label>Status</label>
+                <select id="project-status-input">
+                  <option value="planning">💡 Planning</option>
+                  <option value="in-progress">🔨 In Progress</option>
+                  <option value="completed">✅ Completed</option>
+                  <option value="on-hold">⏸️ On Hold</option>
+                </select>
+              </div>
+              <div class="setting-group">
+                <label>Priority</label>
+                <select id="project-priority-input">
+                  <option value="medium">🟡 Medium</option>
+                  <option value="high">🔴 High</option>
+                  <option value="low">🟢 Low</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="setting-group">
+                <label>Start Date</label>
+                <input type="date" id="project-start-input">
+              </div>
+              <div class="setting-group">
+                <label>Target Date</label>
+                <input type="date" id="project-end-input">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" id="save-project-btn">Save Project</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Project Detail View -->
+      <div class="project-detail-view" id="project-detail-view" style="display:none">
+        <button class="btn btn-secondary btn-sm back-btn" id="back-to-projects">← Back to Projects</button>
+        <div class="project-detail-header">
+          <div class="pd-title-row">
+            <h2 id="pd-title">Project Title</h2>
+            <div class="project-detail-actions">
+              <button class="btn btn-secondary btn-sm" id="edit-project-btn">✏️ Edit</button>
+              <button class="btn btn-danger btn-sm" id="delete-project-btn">🗑️ Delete</button>
+            </div>
+          </div>
+          <div class="project-meta">
+            <span class="badge" id="pd-status">In Progress</span>
+            <span class="badge" id="pd-priority">Medium</span>
+            <span id="pd-dates" class="muted-hint"></span>
+            <div id="pd-tags" class="tag-row"></div>
+          </div>
+          <p id="pd-description" class="project-desc"></p>
+        </div>
+
+        <div class="project-detail-grid">
+          <!-- Tasks -->
+          <div class="card">
+            <h3>📋 Implementation & Research Checklist</h3>
+            <div class="task-input-row">
+              <input type="text" id="project-task-input" placeholder="Add milestone or build step..." class="task-input">
+              <button class="btn btn-primary btn-sm" id="project-task-add">+ Add</button>
+            </div>
+            <div class="task-progress">
+              <div class="progress-bar"><div class="progress-fill" id="project-task-progress"></div></div>
+              <span id="project-task-progress-text">0/0</span>
+            </div>
+            <ul class="task-list" id="project-task-list"></ul>
+          </div>
+
+          <!-- Resources & Research Papers -->
+          <div class="card">
+            <h3>📄 Research Papers & Resources</h3>
+            <div class="resource-add-col">
+              <div class="task-input-row">
+                <input type="text" id="project-resource-title" placeholder="Paper / Repo / Dataset title..." class="task-input">
+                <select id="project-resource-type" class="type-select-sm">
+                  <option value="paper">📄 Paper</option>
+                  <option value="repo">💻 Repo</option>
+                  <option value="dataset">📊 Dataset</option>
+                  <option value="docs">📋 Docs</option>
+                  <option value="other">🔗 Link</option>
+                </select>
+              </div>
+              <div class="task-input-row">
+                <input type="url" id="project-resource-url" placeholder="https://arxiv.org/abs/..." class="task-input">
+                <button class="btn btn-primary btn-sm" id="project-resource-add">+ Attach</button>
+              </div>
+            </div>
+            <ul class="resource-list" id="project-resource-list"></ul>
+          </div>
+
+          <!-- Architecture, Experiments & Notes -->
+          <div class="card card-full">
+            <h3>📝 Architecture, Hypothesis & Experiment Notes</h3>
+            <textarea id="project-notes" placeholder="Document architecture decisions, paper equations, benchmark metrics, bugs, and future experiments..." class="notes-editor"></textarea>
+            <div class="notes-footer">
+              <span class="muted-hint">Saved locally in browser cache</span>
+              <button class="btn btn-primary btn-sm" id="save-project-notes">💾 Save Notes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="js/storage.js"></script>
+  <script src="js/seed.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/pomodoro.js"></script>
+  <script src="js/ambient.js"></script>
+  <script src="js/planner.js"></script>
+  <script src="js/study.js"></script>
+  <script src="js/projects.js"></script>
+</body>
+</html>
