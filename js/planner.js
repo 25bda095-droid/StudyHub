@@ -284,15 +284,32 @@ const Planner = (() => {
     const cells = [];
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    let activeDays = 0;
     for (let offset = 83; offset >= 0; offset--) {
       const d = new Date(today);
       d.setDate(today.getDate() - offset);
       const iso = d.toISOString().slice(0, 10);
       const c = counts[iso] || 0;
+      if (c > 0) activeDays++;
       const cls = c >= 5 ? 'l3' : c >= 3 ? 'l2' : c >= 1 ? 'l1' : '';
       cells.push(`<i class="${cls}" title="${iso}: ${c} activity points"></i>`);
     }
     el.innerHTML = cells.join('');
+
+    // Calculate current streak
+    let streak = 0;
+    for (let offset = 0; offset < 84; offset++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - offset);
+      const iso = d.toISOString().slice(0, 10);
+      if ((counts[iso] || 0) > 0) streak++;
+      else if (offset > 0) break;
+    }
+
+    const streakEl = document.getElementById('streak-badge');
+    const summaryEl = document.getElementById('heatmap-summary');
+    if (streakEl) streakEl.textContent = `${streak} day streak`;
+    if (summaryEl) summaryEl.textContent = `${activeDays} active days in last 12 weeks · ${pomo.totalSessions || 0} total Pomodoro sessions`;
   }
 
   // ════════ HELPERS ════════

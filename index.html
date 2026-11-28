@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>StudyHub</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Nunito:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261128b">
+  <link rel="stylesheet" href="css/style.css?v=20261128d">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23c9674a'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>学</text></svg>">
 </head>
 <body>
@@ -19,7 +19,7 @@
     </nav>
     <div class="sp"></div>
     <div class="search">
-      <input id="global-search" placeholder="Search everything  ( / )" autocomplete="off" aria-label="Global search">
+      <input id="global-search" placeholder="Search ( / )" autocomplete="off" aria-label="Global search">
       <div class="search-res" id="search-results"></div>
     </div>
     <span class="save-pill"><i class="dot"></i><span id="autosave-status">Saved</span></span>
@@ -221,20 +221,20 @@
         </div>
       </div>
 
-      <!-- Lower Planner Cards Grid -->
-      <div class="grid g2" style="margin-top:18px">
+      <!-- Lower Planner Cards Grid (Clean 2-Column Balanced Bento) -->
+      <div class="planner-grid">
         <!-- Daily Routine -->
         <div class="card">
           <div class="row sub">
             <h3>📅 Daily routine</h3>
             <span class="sp"></span>
-            <button class="chip" id="daily-template-btn">+ Study template</button>
-            <button class="chip" id="daily-clear-done">Clear done</button>
+            <button class="chip" id="daily-template-btn" type="button">+ Study template</button>
+            <button class="chip" id="daily-clear-done" type="button">Clear done</button>
           </div>
           <div class="inp-row">
             <input type="text" id="daily-input" placeholder="Add routine item..." class="inp inp-grow">
-            <input type="time" id="daily-time" class="inp" style="width:110px" aria-label="Routine time">
-            <button class="btn sm" id="daily-add">+ Add</button>
+            <input type="time" id="daily-time" class="inp" style="width:118px" aria-label="Routine time">
+            <button class="btn sm" id="daily-add" type="button">+ Add</button>
           </div>
           <div class="row sub">
             <div class="bar ok" style="flex:1"><b id="daily-progress"></b></div>
@@ -243,25 +243,45 @@
           <div class="task-scroll" id="daily-list"></div>
         </div>
 
-        <!-- Ambient Soundscape Mixer -->
+        <!-- Ambient Soundscape Mixer + Custom Music -->
         <div class="card">
           <div class="row sub">
-            <h3>🎵 Ambient sounds</h3>
+            <h3>🎵 Ambient &amp; Focus Audio</h3>
             <span class="sp"></span>
-            <span class="mu">Mix multiple</span>
+            <span class="mu">Mix sounds or play your own music</span>
           </div>
-          <div class="row sub" style="gap:6px">
-            <button class="chip sound-preset-btn" data-preset="study">📖 Study</button>
-            <button class="chip sound-preset-btn" data-preset="cozy">🔥 Cozy</button>
-            <button class="chip sound-preset-btn" data-preset="nature">🌳 Forest</button>
-            <button class="chip sound-preset-btn" data-preset="night">🌙 Night</button>
-            <button class="chip sound-preset-btn" data-preset="silence">🔇 Mute</button>
+          <div class="ambient-presets">
+            <button class="chip sound-preset-btn" data-preset="study" type="button">📖 Study</button>
+            <button class="chip sound-preset-btn" data-preset="cozy" type="button">🔥 Cozy</button>
+            <button class="chip sound-preset-btn" data-preset="nature" type="button">🌳 Forest</button>
+            <button class="chip sound-preset-btn" data-preset="storm" type="button">⛈️ Storm</button>
+            <button class="chip sound-preset-btn" data-preset="night" type="button">🌙 Night</button>
+            <button class="chip sound-preset-btn" data-preset="custom" id="custom-music-preset-btn" type="button">🎧 Custom</button>
+            <button class="chip sound-preset-btn" data-preset="silence" type="button">🔇 Mute</button>
           </div>
+
+          <div class="custom-player-box" id="custom-player-box">
+            <div class="row" style="gap:8px">
+              <button class="btn sm" id="custom-music-choose" type="button">🎵 Choose Music</button>
+              <input type="file" id="custom-music-file" accept="audio/*" hidden>
+              <span class="custom-track-title" id="custom-track-name">No custom track chosen (MP3, WAV, M4A, OGG...)</span>
+              <button class="chip" id="custom-music-play" type="button" disabled>▶ Play</button>
+              <button class="chip on" id="custom-music-loop" type="button" title="Loop track">🔁 Loop</button>
+            </div>
+            <div class="row" id="custom-player-controls" style="display:none;gap:10px">
+              <span class="mu" id="custom-time-cur" style="font-variant-numeric:tabular-nums">00:00</span>
+              <input type="range" id="custom-seek" min="0" max="100" value="0" style="flex:1" aria-label="Custom music seek">
+              <span class="mu" id="custom-time-dur" style="font-variant-numeric:tabular-nums">00:00</span>
+              <span class="mu">Vol</span>
+              <input type="range" id="custom-volume" min="0" max="100" value="80" style="width:76px" aria-label="Custom music volume">
+            </div>
+          </div>
+
           <div class="sound-grid" id="sound-grid"></div>
           <div class="master-volume">
             <label for="master-volume">🔊 Master</label>
-            <input type="range" id="master-volume" min="0" max="100" value="70">
-            <span class="mu" id="master-volume-val">70%</span>
+            <input type="range" id="master-volume" min="0" max="100" value="70" style="flex:1">
+            <span class="mu" id="master-volume-val" style="min-width:36px;text-align:right">70%</span>
           </div>
         </div>
 
@@ -270,9 +290,11 @@
           <div class="row sub">
             <h3>📊 Weekly targets</h3>
             <span class="sp"></span>
-            <button class="chip" id="week-prev" aria-label="Previous week">◀</button>
-            <span class="mu" id="week-label" style="font-weight:700">Week 48</span>
-            <button class="chip" id="week-next" aria-label="Next week">▶</button>
+            <div class="row-nowrap">
+              <button class="chip" id="week-prev" aria-label="Previous week" type="button">◀</button>
+              <span class="mu" id="week-label" style="font-weight:700;white-space:nowrap">Week 48, 2026</span>
+              <button class="chip" id="week-next" aria-label="Next week" type="button">▶</button>
+            </div>
           </div>
           <div class="inp-row">
             <input type="text" id="weekly-input" placeholder="Add weekly target..." class="inp inp-grow">
@@ -281,7 +303,7 @@
               <option value="high">🔴</option>
               <option value="low">🟢</option>
             </select>
-            <button class="btn sm" id="weekly-add">+ Add</button>
+            <button class="btn sm" id="weekly-add" type="button">+ Add</button>
           </div>
           <div class="row sub">
             <div class="bar" style="flex:1"><b id="weekly-progress"></b></div>
@@ -295,9 +317,11 @@
           <div class="row sub">
             <h3>📆 Monthly targets</h3>
             <span class="sp"></span>
-            <button class="chip" id="month-prev" aria-label="Previous month">◀</button>
-            <span class="mu" id="month-label" style="font-weight:700">November 2026</span>
-            <button class="chip" id="month-next" aria-label="Next month">▶</button>
+            <div class="row-nowrap">
+              <button class="chip" id="month-prev" aria-label="Previous month" type="button">◀</button>
+              <span class="mu" id="month-label" style="font-weight:700;white-space:nowrap">November 2026</span>
+              <button class="chip" id="month-next" aria-label="Next month" type="button">▶</button>
+            </div>
           </div>
           <div class="inp-row">
             <input type="text" id="monthly-input" placeholder="Add monthly target..." class="inp inp-grow">
@@ -306,7 +330,7 @@
               <option value="high">🔴</option>
               <option value="low">🟢</option>
             </select>
-            <button class="btn sm" id="monthly-add">+ Add</button>
+            <button class="btn sm" id="monthly-add" type="button">+ Add</button>
           </div>
           <div class="row sub">
             <div class="bar ok" style="flex:1"><b id="monthly-progress"></b></div>
@@ -316,13 +340,21 @@
         </div>
 
         <!-- Study Activity Heatmap -->
-        <div class="card" style="grid-column:1 / -1">
+        <div class="card card-full">
           <div class="row sub">
             <h3>🔥 Study activity</h3>
+            <span class="badge ac" id="streak-badge">0 day streak</span>
             <span class="sp"></span>
-            <span class="mu">Last 12 weeks (Pomodoro sessions + completed tasks)</span>
+            <div class="heat-legend">
+              <span>Less</span>
+              <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i>
+              <span>More</span>
+            </div>
           </div>
-          <div class="heat" id="activity-heatmap"></div>
+          <div class="heat-wrap">
+            <div class="heat" id="activity-heatmap"></div>
+            <div class="mu" id="heatmap-summary">Last 12 weeks (Pomodoro sessions + completed tasks)</div>
+          </div>
         </div>
       </div>
     </section>
@@ -709,13 +741,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="js/storage.js?v=20261128b"></script>
-  <script src="js/seed.js?v=20261128b"></script>
-  <script src="js/app.js?v=20261128b"></script>
-  <script src="js/pomodoro.js?v=20261128b"></script>
-  <script src="js/ambient.js?v=20261128b"></script>
-  <script src="js/planner.js?v=20261128b"></script>
-  <script src="js/study.js?v=20261128b"></script>
-  <script src="js/projects.js?v=20261128b"></script>
+  <script src="js/storage.js?v=20261128c"></script>
+  <script src="js/seed.js?v=20261128c"></script>
+  <script src="js/app.js?v=20261128c"></script>
+  <script src="js/pomodoro.js?v=20261128c"></script>
+  <script src="js/ambient.js?v=20261128c"></script>
+  <script src="js/planner.js?v=20261128c"></script>
+  <script src="js/study.js?v=20261128c"></script>
+  <script src="js/projects.js?v=20261128c"></script>
 </body>
 </html>

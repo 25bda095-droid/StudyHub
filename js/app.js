@@ -7,6 +7,7 @@ const App = (() => {
   let currentSection = 'planner';
 
   function init() {
+    initViewportDetector();
     initTheme();
     initAutosaveIndicator();
     initNavigation();
@@ -26,6 +27,16 @@ const App = (() => {
     if (['planner', 'study', 'projects'].includes(hash)) {
       switchSection(hash, false);
     }
+  }
+
+  function initViewportDetector() {
+    const update = () => {
+      const w = window.innerWidth;
+      const mode = w <= 640 ? 'phone' : w <= 960 ? 'tablet' : w <= 1366 ? 'laptop' : 'desktop';
+      document.documentElement.setAttribute('data-device', mode);
+    };
+    update();
+    window.addEventListener('resize', update, { passive: true });
   }
 
   function initTheme() {
