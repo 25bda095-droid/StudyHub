@@ -17,7 +17,7 @@ const Storage = (() => {
       theme: 'light',
       youtubeApiKey: '',
       pomodoroPreset: '25/5',
-      autoStartBreak: false,
+      autoStartBreak: true,
     },
     pomodoro: {
       totalSessions: 0,
