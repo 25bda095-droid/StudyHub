@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════
-   StudyHub — localStorage Cache Layer
+   StudyHub — Backward-Compatible localStorage Layer
    ═══════════════════════════════════════ */
 
 const Storage = (() => {
@@ -14,7 +14,7 @@ const Storage = (() => {
 
   const DEFAULTS = {
     settings: {
-      theme: 'dark',
+      theme: 'light',
       youtubeApiKey: '',
       pomodoroPreset: '25/5',
       autoStartBreak: false,
@@ -24,6 +24,9 @@ const Storage = (() => {
       todaySessions: 0,
       todayMinutes: 0,
       lastDate: new Date().toISOString().slice(0, 10),
+      currentTask: '',
+      history: {},
+      timerState: null,
     },
     planner: {
       dailyTasks: [],
@@ -38,6 +41,12 @@ const Storage = (() => {
     },
   };
 
+  let saveListeners = [];
+
+  function onSave(fn) {
+    saveListeners.push(fn);
+  }
+
   function get(key) {
     try {
       const raw = localStorage.getItem(KEYS[key]);
@@ -51,6 +60,8 @@ const Storage = (() => {
   function set(key, data) {
     try {
       localStorage.setItem(KEYS[key], JSON.stringify(data));
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      saveListeners.forEach(fn => fn(ts));
     } catch (e) {
       console.error('Storage full or error:', e);
       if (window.App) App.toast('Browser cache nearly full! Export a JSON backup.', 'error');
@@ -74,9 +85,14 @@ const Storage = (() => {
   function importAll(jsonString) {
     try {
       const data = JSON.parse(jsonString);
+      let importedAny = false;
       for (const k of ['settings', 'pomodoro', 'planner', 'study', 'projects']) {
-        if (data[k]) set(k, data[k]);
+        if (data[k] && typeof data[k] === 'object') {
+          set(k, data[k]);
+          importedAny = true;
+        }
       }
+      if (!importedAny) return false;
       localStorage.setItem(KEYS.initialized, '1');
       return true;
     } catch (e) {
@@ -95,7 +111,7 @@ const Storage = (() => {
     let total = 0;
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith('studyhub_')) {
-        total += (k.length + localStorage.getItem(k).length) * 2;
+        total += (k.length + (localStorage.getItem(k) || '').length) * 2;
       }
     }
     return total;
@@ -110,5 +126,5 @@ const Storage = (() => {
         });
   }
 
-  return { get, set, exportAll, importAll, clearAll, getUsage, uuid, KEYS };
+  return { get, set, onSave, exportAll, importAll, clearAll, getUsage, uuid, KEYS };
 })();

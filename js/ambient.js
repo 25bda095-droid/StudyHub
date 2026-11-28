@@ -9,18 +9,18 @@ const Ambient = (() => {
   const sounds = {};
 
   const SOUND_DEFS = [
-    { id: 'brown',   name: 'Brown Noise',  icon: '🟤' },
-    { id: 'pink',    name: 'Pink Noise',   icon: '🩷' },
-    { id: 'white',   name: 'White Noise',  icon: '⚪' },
-    { id: 'rain',    name: 'Rain',         icon: '🌧️' },
-    { id: 'thunder', name: 'Thunderstorm', icon: '⛈️' },
-    { id: 'forest',  name: 'Forest Birds', icon: '🌳' },
-    { id: 'fire',    name: 'Fireplace',    icon: '🔥' },
-    { id: 'ocean',   name: 'Ocean Waves',  icon: '🌊' },
-    { id: 'wind',    name: 'Wind Breeze',  icon: '💨' },
-    { id: 'cafe',    name: 'Café Murmur',  icon: '☕' },
-    { id: 'crickets',name: 'Night Field',  icon: '🦗' },
-    { id: 'alpha',   name: 'Focus Drone',  icon: '🎧' },
+    { id: 'brown',    name: 'Brown Noise',  icon: '🟤' },
+    { id: 'pink',     name: 'Pink Noise',   icon: '🩷' },
+    { id: 'white',    name: 'White Noise',  icon: '⚪' },
+    { id: 'rain',     name: 'Rain',         icon: '🌧️' },
+    { id: 'thunder',  name: 'Thunderstorm', icon: '⛈️' },
+    { id: 'forest',   name: 'Forest Birds', icon: '🌳' },
+    { id: 'fire',     name: 'Fireplace',    icon: '🔥' },
+    { id: 'ocean',    name: 'Ocean Waves',  icon: '🌊' },
+    { id: 'wind',     name: 'Wind Breeze',  icon: '💨' },
+    { id: 'cafe',     name: 'Café Murmur',  icon: '☕' },
+    { id: 'crickets', name: 'Night Field',  icon: '🦗' },
+    { id: 'alpha',    name: 'Focus Drone',  icon: '🎧' },
   ];
 
   const PRESETS = {
@@ -39,7 +39,8 @@ const Ambient = (() => {
 
   function getAudioCtx() {
     if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtor();
       masterGain = audioCtx.createGain();
       masterGain.gain.value = (document.getElementById('master-volume').value || 70) / 100;
       masterGain.connect(audioCtx.destination);
@@ -52,7 +53,7 @@ const Ambient = (() => {
     const grid = document.getElementById('sound-grid');
     grid.innerHTML = SOUND_DEFS.map(s => `
       <div class="sound-item" data-sound="${s.id}">
-        <button class="sound-toggle" data-sound="${s.id}" title="Toggle ${s.name}">${s.icon}</button>
+        <button class="sound-toggle" data-sound="${s.id}" title="Toggle ${s.name}" type="button">${s.icon}</button>
         <span class="sound-name">${s.name}</span>
         <input type="range" min="0" max="100" value="50" data-sound="${s.id}" aria-label="${s.name} volume">
       </div>
@@ -84,8 +85,8 @@ const Ambient = (() => {
           startSound(id, vol / 100);
         }
 
-        document.querySelectorAll('.sound-preset-btn').forEach(b => b.classList.remove('active'));
-        if (Object.keys(preset).length > 0) btn.classList.add('active');
+        document.querySelectorAll('.sound-preset-btn').forEach(b => b.classList.remove('on'));
+        if (Object.keys(preset).length > 0) btn.classList.add('on');
       });
     });
   }
@@ -109,32 +110,36 @@ const Ambient = (() => {
   }
 
   function startSound(id, volume) {
-    const ctx = getAudioCtx();
-    if (sounds[id] && sounds[id].playing) stopSound(id);
+    try {
+      const ctx = getAudioCtx();
+      if (sounds[id] && sounds[id].playing) stopSound(id);
 
-    const gainNode = ctx.createGain();
-    gainNode.gain.value = volume;
-    gainNode.connect(masterGain);
+      const gainNode = ctx.createGain();
+      gainNode.gain.value = volume;
+      gainNode.connect(masterGain);
 
-    let nodes = [];
-    switch (id) {
-      case 'brown':    nodes = createLoopingNoise(ctx, 'brown', gainNode); break;
-      case 'white':    nodes = createLoopingNoise(ctx, 'white', gainNode); break;
-      case 'pink':     nodes = createLoopingNoise(ctx, 'pink', gainNode); break;
-      case 'rain':     nodes = createRain(ctx, gainNode); break;
-      case 'thunder':  nodes = createThunder(ctx, gainNode); break;
-      case 'forest':   nodes = createForest(ctx, gainNode); break;
-      case 'fire':     nodes = createFire(ctx, gainNode); break;
-      case 'ocean':    nodes = createOcean(ctx, gainNode); break;
-      case 'wind':     nodes = createWind(ctx, gainNode); break;
-      case 'cafe':     nodes = createCafe(ctx, gainNode); break;
-      case 'crickets': nodes = createCrickets(ctx, gainNode); break;
-      case 'alpha':    nodes = createAlphaDrone(ctx, gainNode); break;
-      default: return;
+      let nodes = [];
+      switch (id) {
+        case 'brown':    nodes = createLoopingNoise(ctx, 'brown', gainNode); break;
+        case 'white':    nodes = createLoopingNoise(ctx, 'white', gainNode); break;
+        case 'pink':     nodes = createLoopingNoise(ctx, 'pink', gainNode); break;
+        case 'rain':     nodes = createRain(ctx, gainNode); break;
+        case 'thunder':  nodes = createThunder(ctx, gainNode); break;
+        case 'forest':   nodes = createForest(ctx, gainNode); break;
+        case 'fire':     nodes = createFire(ctx, gainNode); break;
+        case 'ocean':    nodes = createOcean(ctx, gainNode); break;
+        case 'wind':     nodes = createWind(ctx, gainNode); break;
+        case 'cafe':     nodes = createCafe(ctx, gainNode); break;
+        case 'crickets': nodes = createCrickets(ctx, gainNode); break;
+        case 'alpha':    nodes = createAlphaDrone(ctx, gainNode); break;
+        default: return;
+      }
+
+      sounds[id] = { gain: gainNode, nodes, playing: true };
+      document.querySelector(`.sound-item[data-sound="${id}"]`)?.classList.add('playing');
+    } catch (e) {
+      console.warn('Ambient audio error:', e);
     }
-
-    sounds[id] = { gain: gainNode, nodes, playing: true };
-    document.querySelector(`.sound-item[data-sound="${id}"]`)?.classList.add('playing');
   }
 
   function stopSound(id) {
@@ -194,15 +199,12 @@ const Ambient = (() => {
     const src = ctx.createBufferSource();
     src.buffer = createNoiseBuffer(ctx, 'pink');
     src.loop = true;
-
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.value = 350;
-
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 6500;
-
     src.connect(hp).connect(lp).connect(dest);
     src.start();
     return [src];
@@ -218,14 +220,12 @@ const Ambient = (() => {
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 140;
-
       const g = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.value = 38 + Math.random() * 20;
       g.gain.setValueAtTime(0.01, ctx.currentTime);
       g.gain.linearRampToValueAtTime(0.65, ctx.currentTime + 0.3);
       g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3.5);
-
       osc.connect(g).connect(dest);
       noise.connect(lp).connect(g);
       osc.start();
@@ -318,14 +318,12 @@ const Ambient = (() => {
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 550;
-
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
     lfo.type = 'sine';
     lfo.frequency.value = 0.12;
     lfoGain.gain.value = 320;
     lfo.connect(lfoGain).connect(lp.frequency);
-
     const vol = ctx.createGain();
     vol.gain.value = 0.7;
     src.connect(lp).connect(vol).connect(dest);
@@ -342,14 +340,12 @@ const Ambient = (() => {
     bp.type = 'bandpass';
     bp.frequency.value = 420;
     bp.Q.value = 1.6;
-
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
     lfo.type = 'sine';
     lfo.frequency.value = 0.08;
     lfoGain.gain.value = 180;
     lfo.connect(lfoGain).connect(bp.frequency);
-
     const vol = ctx.createGain();
     vol.gain.value = 0.55;
     src.connect(bp).connect(vol).connect(dest);
@@ -391,7 +387,6 @@ const Ambient = (() => {
   }
 
   function createAlphaDrone(ctx, dest) {
-    // 110Hz + 120Hz subtle binaural-like warm hum (10Hz alpha beat)
     const o1 = ctx.createOscillator();
     const o2 = ctx.createOscillator();
     const g = ctx.createGain();
@@ -407,5 +402,5 @@ const Ambient = (() => {
     return [o1, o2];
   }
 
-  return { init };
+  return { init, isPlaying: id => Boolean(sounds[id]?.playing) };
 })();

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════
-   StudyHub — Planner (Daily / Weekly / Monthly)
+   StudyHub — Planner (Daily / Weekly / Monthly / Heatmap)
    ═══════════════════════════════════════ */
 
 const Planner = (() => {
@@ -7,9 +7,27 @@ const Planner = (() => {
   let currentMonth = new Date().toISOString().slice(0, 7);
 
   function init() {
+    renderHeaderGreeting();
     initDaily();
     initWeekly();
     initMonthly();
+    renderHeatmap();
+  }
+
+  function renderHeaderGreeting() {
+    const hr = new Date().getHours();
+    const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const greetEl = document.getElementById('planner-greeting');
+    const dateEl = document.getElementById('planner-date');
+    if (greetEl) greetEl.textContent = greet;
+    if (dateEl) {
+      dateEl.textContent = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
   }
 
   // ════════ DAILY ════════
@@ -64,6 +82,7 @@ const Planner = (() => {
     input.value = '';
     timeInput.value = '';
     renderDailyTasks();
+    renderHeatmap();
   }
 
   function renderDailyTasks() {
@@ -73,23 +92,35 @@ const Planner = (() => {
     const list = document.getElementById('daily-list');
 
     if (tasks.length === 0) {
-      list.innerHTML = '<li class="task-item"><span class="muted-hint">No routine items for today yet. Add one above or click "+ Study Template".</span></li>';
+      list.innerHTML = '<div class="mu" style="padding:10px 0">No routine items for today yet. Add one above or click "+ Study template".</div>';
       updateProgress('daily', tasks);
+      updateTodaySummary(tasks);
       return;
     }
 
     list.innerHTML = tasks
       .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
       .map(t => `
-        <li class="task-item" data-id="${t.id}">
-          <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleDaily('${t.id}')">
-          ${t.time ? `<span class="task-time">${t.time}</span>` : ''}
-          <span class="task-text ${t.completed ? 'completed' : ''}">${escapeHtml(t.text)}</span>
-          <button class="delete-task" onclick="Planner.deleteDaily('${t.id}')" title="Delete">✕</button>
-        </li>
+        <div class="chk ${t.completed ? 'd' : ''}" data-id="${t.id}">
+          <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleDaily('${t.id}')" aria-label="Toggle ${escapeHtml(t.text)}">
+          ${t.time ? `<span class="chk-time">${t.time}</span>` : ''}
+          <span class="chk-txt" onclick="Planner.toggleDaily('${t.id}')">${escapeHtml(t.text)}</span>
+          <button class="del-x" onclick="Planner.deleteDaily('${t.id}')" title="Delete" aria-label="Delete task">✕</button>
+        </div>
       `).join('');
 
     updateProgress('daily', tasks);
+    updateTodaySummary(tasks);
+  }
+
+  function updateTodaySummary(tasks) {
+    const done = tasks.filter(t => t.completed).length;
+    const total = tasks.length;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    const textEl = document.getElementById('today-summary-text');
+    const barEl = document.getElementById('today-summary-bar');
+    if (textEl) textEl.textContent = `Today ${pct}% complete (${done}/${total} tasks)`;
+    if (barEl) barEl.style.width = pct + '%';
   }
 
   function toggleDaily(id) {
@@ -98,6 +129,7 @@ const Planner = (() => {
     if (task) task.completed = !task.completed;
     Storage.set('planner', data);
     renderDailyTasks();
+    renderHeatmap();
   }
 
   function deleteDaily(id) {
@@ -105,6 +137,7 @@ const Planner = (() => {
     data.dailyTasks = data.dailyTasks.filter(t => t.id !== id);
     Storage.set('planner', data);
     renderDailyTasks();
+    renderHeatmap();
   }
 
   // ════════ WEEKLY ════════
@@ -139,14 +172,14 @@ const Planner = (() => {
     const icons = { high: '🔴', medium: '🟡', low: '🟢' };
 
     list.innerHTML = targets.length === 0
-      ? '<li class="task-item"><span class="muted-hint">No weekly targets for this week yet.</span></li>'
+      ? '<div class="mu" style="padding:10px 0">No weekly targets for this week yet.</div>'
       : targets.map(t => `
-          <li class="task-item" data-id="${t.id}">
-            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleWeekly('${t.id}')">
-            <span class="task-priority">${icons[t.priority] || '🟡'}</span>
-            <span class="task-text ${t.completed ? 'completed' : ''}">${escapeHtml(t.text)}</span>
-            <button class="delete-task" onclick="Planner.deleteWeekly('${t.id}')" title="Delete">✕</button>
-          </li>
+          <div class="chk ${t.completed ? 'd' : ''}" data-id="${t.id}">
+            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleWeekly('${t.id}')" aria-label="Toggle ${escapeHtml(t.text)}">
+            <span>${icons[t.priority] || '🟡'}</span>
+            <span class="chk-txt" onclick="Planner.toggleWeekly('${t.id}')">${escapeHtml(t.text)}</span>
+            <button class="del-x" onclick="Planner.deleteWeekly('${t.id}')" title="Delete">✕</button>
+          </div>
         `).join('');
 
     updateProgress('weekly', targets);
@@ -199,14 +232,14 @@ const Planner = (() => {
     const icons = { high: '🔴', medium: '🟡', low: '🟢' };
 
     list.innerHTML = targets.length === 0
-      ? '<li class="task-item"><span class="muted-hint">No monthly targets for this month yet.</span></li>'
+      ? '<div class="mu" style="padding:10px 0">No monthly targets for this month yet.</div>'
       : targets.map(t => `
-          <li class="task-item" data-id="${t.id}">
-            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleMonthly('${t.id}')">
-            <span class="task-priority">${icons[t.priority] || '🟡'}</span>
-            <span class="task-text ${t.completed ? 'completed' : ''}">${escapeHtml(t.text)}</span>
-            <button class="delete-task" onclick="Planner.deleteMonthly('${t.id}')" title="Delete">✕</button>
-          </li>
+          <div class="chk ${t.completed ? 'd' : ''}" data-id="${t.id}">
+            <input type="checkbox" ${t.completed ? 'checked' : ''} onchange="Planner.toggleMonthly('${t.id}')" aria-label="Toggle ${escapeHtml(t.text)}">
+            <span>${icons[t.priority] || '🟡'}</span>
+            <span class="chk-txt" onclick="Planner.toggleMonthly('${t.id}')">${escapeHtml(t.text)}</span>
+            <button class="del-x" onclick="Planner.deleteMonthly('${t.id}')" title="Delete">✕</button>
+          </div>
         `).join('');
 
     updateProgress('monthly', targets);
@@ -225,6 +258,41 @@ const Planner = (() => {
     data.monthlyTargets = data.monthlyTargets.filter(t => t.id !== id);
     Storage.set('planner', data);
     renderMonthlyTargets();
+  }
+
+  // ════════ 12-WEEK ACTIVITY HEATMAP ════════
+  function renderHeatmap() {
+    const el = document.getElementById('activity-heatmap');
+    if (!el) return;
+
+    const pomo = Storage.get('pomodoro');
+    const planner = Storage.get('planner');
+    const counts = {};
+
+    if (pomo.history && typeof pomo.history === 'object') {
+      for (const [day, cnt] of Object.entries(pomo.history)) {
+        counts[day] = (counts[day] || 0) + Number(cnt || 0);
+      }
+    }
+    if (pomo.lastDate && pomo.todaySessions) {
+      counts[pomo.lastDate] = Math.max(counts[pomo.lastDate] || 0, pomo.todaySessions);
+    }
+    (planner.dailyTasks || []).forEach(t => {
+      if (t.completed && t.date) counts[t.date] = (counts[t.date] || 0) + 1;
+    });
+
+    const cells = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let offset = 83; offset >= 0; offset--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - offset);
+      const iso = d.toISOString().slice(0, 10);
+      const c = counts[iso] || 0;
+      const cls = c >= 5 ? 'l3' : c >= 3 ? 'l2' : c >= 1 ? 'l1' : '';
+      cells.push(`<i class="${cls}" title="${iso}: ${c} activity points"></i>`);
+    }
+    el.innerHTML = cells.join('');
   }
 
   // ════════ HELPERS ════════
@@ -277,8 +345,10 @@ const Planner = (() => {
 
   return {
     init,
+    refresh: () => { renderHeaderGreeting(); renderDailyTasks(); renderWeeklyTargets(); renderMonthlyTargets(); renderHeatmap(); },
     toggleDaily, deleteDaily,
     toggleWeekly, deleteWeekly,
     toggleMonthly, deleteMonthly,
+    renderHeatmap,
   };
 })();

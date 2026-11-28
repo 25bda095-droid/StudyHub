@@ -1,13 +1,17 @@
 /* ═══════════════════════════════════════
    StudyHub — Study Dashboard
-   Multi-Strategy YouTube Playlist Extractor + Materials + Notes
+   Library View + Paginated Playlists + Research Papers + Auto-Save Notes
    ═══════════════════════════════════════ */
 
 const Study = (() => {
+  const PAGE_SIZE = 40;
   let currentSubjectId = null;
-  let selectedColor = '#4CAF50';
+  let activeTab = 'playlists';
+  let selectedColor = '#7f9c78';
   let editingSubjectId = null;
   let materialFilter = 'all';
+  let playlistUI = {}; // { [plId]: { open, filter, search, page, showAll } }
+  let noteSaveTimer = null;
 
   const PIPED_INSTANCES = [
     'https://pipedapi.kavin.rocks',
@@ -33,26 +37,48 @@ const Study = (() => {
   }
 
   function refresh() {
-    renderSubjectList();
+    renderSidebar();
     const subjects = Storage.get('study').subjects;
-    if (subjects.length > 0 && !currentSubjectId) {
-      selectSubject(subjects[0].id);
-    } else if (currentSubjectId && subjects.some(s => s.id === currentSubjectId)) {
-      renderSubjectDetail();
+    if (currentSubjectId && subjects.some(s => s.id === currentSubjectId)) {
+      showSubjectDetail(currentSubjectId);
     } else {
-      currentSubjectId = null;
-      document.getElementById('subject-detail').style.display = 'none';
-      document.getElementById('study-empty').style.display = '';
+      showLibrary();
     }
+  }
+
+  function showLibrary() {
+    currentSubjectId = null;
+    document.getElementById('subject-detail').style.display = 'none';
+    document.getElementById('study-library-view').style.display = '';
+    renderSidebar();
+    renderLibraryGrid();
+  }
+
+  function openSubject(id, tabName) {
+    currentSubjectId = id;
+    if (tabName) activeTab = tabName;
+    showSubjectDetail(id);
+  }
+
+  function showSubjectDetail(id) {
+    currentSubjectId = id;
+    document.getElementById('study-library-view').style.display = 'none';
+    document.getElementById('subject-detail').style.display = '';
+    setTab(activeTab);
+    renderSidebar();
+    renderSubjectDetail();
   }
 
   // ════════ SUBJECT MANAGEMENT ════════
   function initSubjectUI() {
+    document.getElementById('study-library-btn').addEventListener('click', showLibrary);
+    document.getElementById('back-to-library').addEventListener('click', showLibrary);
+
     document.getElementById('add-subject-btn').addEventListener('click', () => {
       editingSubjectId = null;
-      document.getElementById('subject-modal-title').textContent = '➕ New Subject';
+      document.getElementById('subject-modal-title').textContent = 'New Subject';
       document.getElementById('subject-name-input').value = '';
-      selectedColor = '#4CAF50';
+      selectedColor = '#7f9c78';
       document.querySelectorAll('.color-opt').forEach(c => c.classList.toggle('selected', c.dataset.color === selectedColor));
       document.getElementById('subject-modal').classList.add('active');
     });
@@ -71,9 +97,9 @@ const Study = (() => {
       const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
       if (!subj) return;
       editingSubjectId = currentSubjectId;
-      document.getElementById('subject-modal-title').textContent = '✏️ Edit Subject';
+      document.getElementById('subject-modal-title').textContent = 'Edit Subject';
       document.getElementById('subject-name-input').value = subj.name;
-      selectedColor = subj.color;
+      selectedColor = subj.color || '#7f9c78';
       document.querySelectorAll('.color-opt').forEach(c => c.classList.toggle('selected', c.dataset.color === selectedColor));
       document.getElementById('subject-modal').classList.add('active');
     });
@@ -83,8 +109,7 @@ const Study = (() => {
       const data = Storage.get('study');
       data.subjects = data.subjects.filter(s => s.id !== currentSubjectId);
       Storage.set('study', data);
-      currentSubjectId = null;
-      refresh();
+      showLibrary();
       App.toast('Subject deleted', 'info');
     });
   }
@@ -97,79 +122,108 @@ const Study = (() => {
     if (editingSubjectId) {
       const subj = data.subjects.find(s => s.id === editingSubjectId);
       if (subj) { subj.name = name; subj.color = selectedColor; }
+      Storage.set('study', data);
+      document.getElementById('subject-modal').classList.remove('active');
+      showSubjectDetail(editingSubjectId);
     } else {
       const newId = Storage.uuid();
       data.subjects.push({ id: newId, name, color: selectedColor, playlists: [], materials: [], notes: '' });
-      currentSubjectId = newId;
+      Storage.set('study', data);
+      document.getElementById('subject-modal').classList.remove('active');
+      showSubjectDetail(newId);
     }
 
-    Storage.set('study', data);
-    document.getElementById('subject-modal').classList.remove('active');
-    renderSubjectList();
-    if (currentSubjectId) selectSubject(currentSubjectId);
     editingSubjectId = null;
     App.toast('Subject saved!', 'success');
   }
 
-  function renderSubjectList() {
-    const data = Storage.get('study');
+  function subjectStats(s) {
+    const totalVideos = (s.playlists || []).reduce((sum, p) => sum + (p.videos ? p.videos.length : 0), 0);
+    const doneVideos = (s.playlists || []).reduce((sum, p) => sum + (p.videos ? p.videos.filter(v => v.completed).length : 0), 0);
+    const pct = totalVideos > 0 ? Math.round((doneVideos / totalVideos) * 100) : 0;
+    const papers = (s.materials || []).length;
+    return { totalVideos, doneVideos, pct, papers };
+  }
+
+  function renderSidebar() {
+    const subjects = Storage.get('study').subjects;
+    document.getElementById('overall-study-stat').textContent = String(subjects.length);
+    document.getElementById('study-library-btn').classList.toggle('on', !currentSubjectId);
+
     const list = document.getElementById('subject-list');
-    document.getElementById('overall-study-stat').textContent = `${data.subjects.length} subject${data.subjects.length === 1 ? '' : 's'}`;
-
-    list.innerHTML = data.subjects.map(s => {
-      const totalVideos = (s.playlists || []).reduce((sum, p) => sum + (p.videos ? p.videos.length : 0), 0);
-      const doneVideos = (s.playlists || []).reduce((sum, p) => sum + (p.videos ? p.videos.filter(v => v.completed).length : 0), 0);
-      const pct = totalVideos > 0 ? Math.round((doneVideos / totalVideos) * 100) : 0;
-
+    list.innerHTML = subjects.map(s => {
+      const st = subjectStats(s);
       return `
-        <li class="subject-item ${s.id === currentSubjectId ? 'active' : ''}" onclick="Study.selectSubject('${s.id}')">
-          <div class="subject-dot" style="background:${s.color}"></div>
-          <span class="subject-name">${escapeHtml(s.name)}</span>
-          <span class="subject-progress">${pct}%</span>
-        </li>
+        <button class="it ${s.id === currentSubjectId ? 'on' : ''}" onclick="Study.openSubject('${s.id}')" type="button">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="subj-dot" style="background:${s.color || 'var(--ac)'}"></span>
+            <span style="flex:1;font-weight:700;font-size:14px">${escapeHtml(s.name)}</span>
+            <span class="mu">${st.pct}%</span>
+          </div>
+          <div class="bar" style="margin-top:6px"><b style="width:${st.pct}%;background:${s.color || 'var(--ac)'}"></b></div>
+        </button>
       `;
     }).join('');
   }
 
-  function selectSubject(id) {
-    currentSubjectId = id;
-    document.getElementById('study-empty').style.display = 'none';
-    document.getElementById('subject-detail').style.display = '';
-    renderSubjectList();
-    renderSubjectDetail();
+  function renderLibraryGrid() {
+    const subjects = Storage.get('study').subjects;
+    const grid = document.getElementById('study-library-grid');
+    const empty = document.getElementById('study-empty');
+
+    if (subjects.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = '';
+      return;
+    }
+
+    empty.style.display = 'none';
+    grid.innerHTML = subjects.map(s => {
+      const st = subjectStats(s);
+      return `
+        <div class="card" style="cursor:pointer" onclick="Study.openSubject('${s.id}')">
+          <div class="row sub">
+            <span class="subj-dot" style="background:${s.color || 'var(--ac)'};width:13px;height:13px"></span>
+            <span class="sp"></span>
+            <span class="badge ac">${st.pct}%</span>
+          </div>
+          <h3 style="margin-bottom:6px">${escapeHtml(s.name)}</h3>
+          <p class="mu" style="margin-bottom:10px">${st.doneVideos}/${st.totalVideos} videos · ${st.papers} papers & materials</p>
+          <div class="bar"><b style="width:${st.pct}%;background:${s.color || 'var(--ac)'}"></b></div>
+        </div>
+      `;
+    }).join('');
   }
 
   function renderSubjectDetail() {
     const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
     if (!subj) return;
 
-    const totalVideos = (subj.playlists || []).reduce((sum, p) => sum + p.videos.length, 0);
-    const doneVideos = (subj.playlists || []).reduce((sum, p) => sum + p.videos.filter(v => v.completed).length, 0);
-    const totalPapers = (subj.materials || []).length;
-
-    const titleEl = document.getElementById('subject-title');
-    titleEl.textContent = subj.name;
-    titleEl.style.borderLeft = `4px solid ${subj.color}`;
-    titleEl.style.paddingLeft = '12px';
+    const st = subjectStats(subj);
+    document.getElementById('subject-title').textContent = subj.name;
     document.getElementById('subject-summary').textContent =
-      `${doneVideos}/${totalVideos} videos completed · ${totalPapers} research papers/materials`;
+      `${st.doneVideos}/${st.totalVideos} videos completed (${st.pct}%) · ${st.papers} research papers & materials`;
 
     renderPlaylists(subj);
     renderMaterials(subj);
     const notesEl = document.getElementById('subject-notes');
     notesEl.value = subj.notes || '';
+    document.getElementById('notes-subject-name').textContent = subj.name;
     document.getElementById('notes-char-count').textContent = `${notesEl.value.length} chars`;
   }
 
   // ════════ TABS ════════
   function initTabUI() {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
-      });
+    document.querySelectorAll('#study-tabs .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+  }
+
+  function setTab(tabName) {
+    activeTab = tabName;
+    document.querySelectorAll('#study-tabs .tab-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === tabName));
+    document.querySelectorAll('#subject-detail .tab-content').forEach(c => {
+      c.style.display = c.id === `tab-${tabName}` ? '' : 'none';
     });
   }
 
@@ -200,18 +254,16 @@ const Study = (() => {
     const subj = data.subjects.find(s => s.id === currentSubjectId);
     if (!subj) return;
 
+    const newPlId = Storage.uuid();
     subj.playlists.push({
-      id: Storage.uuid(),
+      id: newPlId,
       url,
       title,
       videos: lines.map((line, i) => {
         const parts = line.split('|').map(x => x.trim());
         let videoId = '';
         if (parts[1]) {
-          try {
-            const u = new URL(parts[1]);
-            videoId = u.searchParams.get('v') || '';
-          } catch {}
+          try { videoId = new URL(parts[1]).searchParams.get('v') || ''; } catch {}
         }
         return {
           id: Storage.uuid(),
@@ -226,21 +278,22 @@ const Study = (() => {
       }),
     });
 
+    playlistUI[newPlId] = { open: true, filter: 'all', search: '', page: 1, showAll: false };
     Storage.set('study', data);
     document.getElementById('bulk-playlist-modal').classList.remove('active');
     renderSubjectDetail();
-    renderSubjectList();
+    renderSidebar();
     App.toast(`Added ${lines.length} topics!`, 'success');
   }
 
   async function extractAndSavePlaylist(refreshPlaylistId = null) {
     if (!currentSubjectId) { App.toast('Select a subject first!', 'info'); return; }
 
-    let url = '';
     const data = Storage.get('study');
     const subj = data.subjects.find(s => s.id === currentSubjectId);
     if (!subj) return;
 
+    let url = '';
     if (refreshPlaylistId) {
       const existing = subj.playlists.find(p => p.id === refreshPlaylistId);
       if (!existing || !existing.url) {
@@ -260,13 +313,13 @@ const Study = (() => {
 
     const loading = document.getElementById('playlist-loading');
     const loadingText = document.getElementById('playlist-loading-text');
-    loading.style.display = 'flex';
-    loadingText.textContent = 'Extracting videos from YouTube playlist (trying API / Piped / Invidious / HTML fallback)...';
+    loading.style.display = '';
+    loadingText.textContent = 'Extracting videos from YouTube playlist (API / Piped / Invidious / HTML fallback)...';
 
     try {
       const result = await fetchPlaylistVideos(playlistId);
       if (!result || !result.videos || result.videos.length === 0) {
-        App.toast('Could not auto-fetch playlist right now (CORS/rate-limit). Add a free YouTube API key in Settings or use "Bulk Paste"!', 'error');
+        App.toast('Could not auto-fetch playlist right now. Add a free YouTube API key in Settings or use "Bulk Paste"!', 'error');
         loading.style.display = 'none';
         return;
       }
@@ -288,10 +341,11 @@ const Study = (() => {
             notes: prev ? prev.notes : '',
           };
         });
-        App.toast(`Refreshed playlist: ${result.videos.length} videos synced!`, 'success');
+        App.toast(`Synced ${result.videos.length} videos!`, 'success');
       } else {
+        const newPlId = Storage.uuid();
         subj.playlists.push({
-          id: Storage.uuid(),
+          id: newPlId,
           url,
           title: result.title || `YouTube Playlist (${result.videos.length} videos)`,
           videos: result.videos.map((v, i) => ({
@@ -304,28 +358,27 @@ const Study = (() => {
             notes: '',
           })),
         });
+        playlistUI[newPlId] = { open: true, filter: 'all', search: '', page: 1, showAll: false };
         document.getElementById('playlist-url').value = '';
         App.toast(`Extracted ${result.videos.length} videos!`, 'success');
       }
 
       Storage.set('study', data);
       renderSubjectDetail();
-      renderSubjectList();
+      renderSidebar();
     } catch (e) {
       console.error('Playlist extraction error:', e);
-      App.toast('Extraction failed. Try adding a YouTube API key in Settings or use Bulk Paste.', 'error');
+      App.toast('Extraction failed. Try adding a YouTube API key or use Bulk Paste.', 'error');
     }
 
     loading.style.display = 'none';
   }
 
   function extractPlaylistId(url) {
-    try {
-      const u = new URL(url);
-      return u.searchParams.get('list');
-    } catch {
-      const match = url.match(/[?&]list=([^&]+)/);
-      return match ? match[1] : null;
+    try { return new URL(url).searchParams.get('list'); }
+    catch {
+      const m = url.match(/[?&]list=([^&]+)/);
+      return m ? m[1] : null;
     }
   }
 
@@ -337,16 +390,12 @@ const Study = (() => {
         if (res && res.videos.length > 0) return res;
       } catch (e) { console.warn('YT API failed, trying fallbacks', e); }
     }
-
     const piped = await fetchWithPiped(playlistId);
     if (piped && piped.videos.length > 0) return piped;
-
     const inv = await fetchWithInvidious(playlistId);
     if (inv && inv.videos.length > 0) return inv;
-
     const htmlParsed = await fetchWithCorsProxyHtml(playlistId);
     if (htmlParsed && htmlParsed.videos.length > 0) return htmlParsed;
-
     return null;
   }
 
@@ -354,7 +403,6 @@ const Study = (() => {
     const videos = [];
     let pageToken = '';
     let playlistTitle = '';
-
     try {
       const metaResp = await fetch(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${playlistId}&key=${apiKey}`);
       if (metaResp.ok) {
@@ -362,7 +410,6 @@ const Study = (() => {
         playlistTitle = meta.items?.[0]?.snippet?.title || '';
       }
     } catch {}
-
     do {
       const url = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${playlistId}&key=${apiKey}${pageToken ? '&pageToken=' + pageToken : ''}`;
       const resp = await fetch(url);
@@ -377,7 +424,6 @@ const Study = (() => {
       }
       pageToken = data.nextPageToken || '';
     } while (pageToken);
-
     return { title: playlistTitle, videos };
   }
 
@@ -406,10 +452,7 @@ const Study = (() => {
         if (!resp.ok) continue;
         const data = await resp.json();
         if (data.videos && data.videos.length > 0) {
-          return {
-            title: data.title || '',
-            videos: data.videos.map(v => ({ videoId: v.videoId, title: v.title })),
-          };
+          return { title: data.title || '', videos: data.videos.map(v => ({ videoId: v.videoId, title: v.title })) };
         }
       } catch { continue; }
     }
@@ -438,8 +481,7 @@ const Study = (() => {
         for (const item of items) {
           const r = item.playlistVideoRenderer;
           if (r && r.videoId) {
-            const t = r.title?.runs?.[0]?.text || r.title?.simpleText || 'Untitled';
-            videos.push({ videoId: r.videoId, title: t });
+            videos.push({ videoId: r.videoId, title: r.title?.runs?.[0]?.text || r.title?.simpleText || 'Untitled' });
           }
         }
         if (videos.length > 0) return { title, videos };
@@ -448,109 +490,158 @@ const Study = (() => {
     return null;
   }
 
+  function getPlState(plId, idx) {
+    if (!playlistUI[plId]) {
+      playlistUI[plId] = { open: idx === 0, filter: 'all', search: '', page: 1, showAll: false };
+    }
+    return playlistUI[plId];
+  }
+
+  function getFilteredVideos(pl, state) {
+    const q = (state.search || '').toLowerCase();
+    return (pl.videos || []).map((v, i) => ({ v, origIndex: i })).filter(({ v }) => {
+      const okFilter =
+        state.filter === 'all' ||
+        (state.filter === 'completed' && v.completed) ||
+        (state.filter === 'pending' && !v.completed) ||
+        (state.filter === 'revision' && v.revision);
+      const okSearch = !q || v.title.toLowerCase().includes(q);
+      return okFilter && okSearch;
+    });
+  }
+
   function renderPlaylists(subj) {
     const container = document.getElementById('playlists-container');
     if (!subj.playlists || subj.playlists.length === 0) {
-      container.innerHTML = '<div class="empty-state"><p>No playlists yet. Paste a YouTube playlist URL above to extract all video topics automatically.</p></div>';
+      container.innerHTML = '<div class="card empty-state"><p>No playlists yet. Paste a YouTube playlist URL above to extract video checklists.</p></div>';
       return;
     }
 
     container.innerHTML = subj.playlists.map((pl, idx) => {
+      const state = getPlState(pl.id, idx);
       const done = pl.videos.filter(v => v.completed).length;
       const total = pl.videos.length;
       const revision = pl.videos.filter(v => v.revision).length;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-      const listId = extractPlaylistId(pl.url || '');
 
       return `
-        <div class="playlist-card" data-playlist="${pl.id}">
-          <div class="playlist-header" onclick="Study.togglePlaylistExpand('${pl.id}')">
-            <div class="playlist-header-left">
-              <h4>${escapeHtml(pl.title)}</h4>
-              <div class="playlist-progress-mini">
-                <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-                <span>${done}/${total} (${pct}%)</span>
-                ${revision > 0 ? `<span>· 🔄 ${revision}</span>` : ''}
-              </div>
-            </div>
-            <div class="playlist-actions">
-              ${pl.url ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); Study.refreshPlaylist('${pl.id}')" title="Re-extract full live video list from YouTube">🔄 Sync YT</button>` : ''}
-              <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); Study.deletePlaylist('${pl.id}')" title="Delete playlist">🗑️</button>
-              <button class="playlist-toggle ${idx === 0 ? 'expanded' : ''}" data-playlist="${pl.id}">▼</button>
-            </div>
+        <div class="card pl-card" data-playlist="${pl.id}">
+          <div class="pl-head" onclick="Study.togglePlaylistExpand('${pl.id}')">
+            <h3 style="flex:1">${escapeHtml(pl.title)}</h3>
+            <span class="badge ok">${done}/${total} done (${pct}%)</span>
+            ${revision > 0 ? `<span class="badge wn">🔄 ${revision}</span>` : ''}
+            ${pl.url ? `<button class="chip" onclick="event.stopPropagation(); Study.refreshPlaylist('${pl.id}')" title="Re-extract live video list from YouTube" type="button">🔄 Sync YT</button>` : ''}
+            <button class="del-x" onclick="event.stopPropagation(); Study.deletePlaylist('${pl.id}')" title="Delete playlist" type="button">🗑️</button>
+            <span class="mu">${state.open ? '▲' : '▼'}</span>
           </div>
-          <div class="playlist-videos ${idx === 0 ? 'expanded' : ''}" id="pv-${pl.id}">
-            <div class="playlist-filter">
-              <button class="filter-btn active" onclick="Study.filterVideos('${pl.id}', 'all', this)">All (${total})</button>
-              <button class="filter-btn" onclick="Study.filterVideos('${pl.id}', 'pending', this)">Pending (${total - done})</button>
-              <button class="filter-btn" onclick="Study.filterVideos('${pl.id}', 'completed', this)">Completed (${done})</button>
-              <button class="filter-btn" onclick="Study.filterVideos('${pl.id}', 'revision', this)">Needs Revision (${revision})</button>
-              <input type="text" class="playlist-search" placeholder="Search topics..." oninput="Study.searchPlaylist('${pl.id}', this.value)">
+          <div class="bar" style="margin-top:10px"><b style="width:${pct}%"></b></div>
+
+          <div class="pl-body ${state.open ? 'open' : ''}" id="pv-${pl.id}">
+            <div class="row sub" style="gap:6px">
+              <button class="chip ${state.filter === 'all' ? 'on' : ''}" onclick="Study.setVideoFilter('${pl.id}', 'all')" type="button">All (${total})</button>
+              <button class="chip ${state.filter === 'pending' ? 'on' : ''}" onclick="Study.setVideoFilter('${pl.id}', 'pending')" type="button">Pending (${total - done})</button>
+              <button class="chip ${state.filter === 'revision' ? 'on' : ''}" onclick="Study.setVideoFilter('${pl.id}', 'revision')" type="button">Revision (${revision})</button>
+              <button class="chip ${state.filter === 'completed' ? 'on' : ''}" onclick="Study.setVideoFilter('${pl.id}', 'completed')" type="button">Done (${done})</button>
+              <span class="sp"></span>
+              <input type="text" class="inp" style="padding:5px 12px;max-width:210px" placeholder="Search videos..." value="${escapeHtml(state.search)}" oninput="Study.setVideoSearch('${pl.id}', this.value)">
             </div>
-            <ul class="video-list">
-              ${pl.videos.map((v, i) => {
-                const href = v.videoId
-                  ? `https://www.youtube.com/watch?v=${v.videoId}${listId ? '&list=' + listId : ''}`
-                  : (v.customUrl || pl.url || '#');
-                return `
-                  <li class="video-item" data-video="${v.id}" data-title="${escapeHtml(v.title.toLowerCase())}" data-status="${v.completed ? 'completed' : 'pending'}${v.revision ? ' revision' : ''}">
-                    <span class="video-index">${i + 1}</span>
-                    <span class="video-title ${v.completed ? 'completed' : ''}">
-                      <a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(v.title)}</a>
-                    </span>
-                    <div class="video-checks">
-                      <label title="Mark completed">
-                        <input type="checkbox" ${v.completed ? 'checked' : ''} onchange="Study.toggleVideoComplete('${pl.id}', '${v.id}')"> Done
-                      </label>
-                      <label title="Mark for revision">
-                        <input type="checkbox" ${v.revision ? 'checked' : ''} onchange="Study.toggleVideoRevision('${pl.id}', '${v.id}')"> Rev
-                      </label>
-                      <button class="video-note-btn ${v.notes ? 'has-note' : ''}" onclick="Study.editVideoNote('${pl.id}', '${v.id}')" title="${v.notes ? escapeHtml(v.notes) : 'Add note'}">📝</button>
-                    </div>
-                  </li>
-                `;
-              }).join('')}
-            </ul>
+            <div id="vl-${pl.id}">${renderVideoRowsHtml(pl, state)}</div>
           </div>
         </div>
       `;
     }).join('');
   }
 
+  function renderVideoRowsHtml(pl, state) {
+    const listId = extractPlaylistId(pl.url || '');
+    const filtered = getFilteredVideos(pl, state);
+    if (filtered.length === 0) return '<p class="mu" style="padding:12px 0">No videos match this filter.</p>';
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.page > totalPages) state.page = totalPages;
+
+    const slice = state.showAll
+      ? filtered
+      : filtered.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+    const rowsHtml = slice.map(({ v, origIndex }) => {
+      const href = v.videoId
+        ? `https://www.youtube.com/watch?v=${v.videoId}${listId ? '&list=' + listId : ''}`
+        : (v.customUrl || pl.url || '#');
+      return `
+        <div class="vid" data-video="${v.id}">
+          <span class="mu" style="min-width:26px">${String(origIndex + 1).padStart(2, '0')}</span>
+          <span class="vid-title ${v.completed ? 'done' : ''}">
+            <a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(v.title)}</a>
+          </span>
+          <div class="vid-actions">
+            <label title="Completed"><input type="checkbox" ${v.completed ? 'checked' : ''} onchange="Study.toggleVideoComplete('${pl.id}', '${v.id}')"> Done</label>
+            <label title="Needs revision"><input type="checkbox" ${v.revision ? 'checked' : ''} onchange="Study.toggleVideoRevision('${pl.id}', '${v.id}')"> Rev</label>
+            <button class="del-x" onclick="Study.editVideoNote('${pl.id}', '${v.id}')" title="${v.notes ? escapeHtml(v.notes) : 'Add note'}" style="opacity:${v.notes ? 1 : 0.65}" type="button">📝</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    let pagerHtml = '';
+    if (filtered.length > PAGE_SIZE) {
+      pagerHtml = `
+        <div class="pagination-bar">
+          <span class="mu">Showing ${slice.length} of ${filtered.length} videos</span>
+          <div class="row" style="gap:6px">
+            ${!state.showAll ? `
+              <button class="chip" onclick="Study.changePage('${pl.id}', -1)" ${state.page <= 1 ? 'disabled' : ''} type="button">◀ Prev</button>
+              <span class="mu">Page ${state.page}/${totalPages}</span>
+              <button class="chip" onclick="Study.changePage('${pl.id}', 1)" ${state.page >= totalPages ? 'disabled' : ''} type="button">Next ▶</button>
+            ` : ''}
+            <button class="chip" onclick="Study.toggleShowAll('${pl.id}')" type="button">${state.showAll ? 'Paginate' : 'Show all'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return rowsHtml + pagerHtml;
+  }
+
+  function updateVideoListOnly(plId) {
+    const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
+    const pl = subj?.playlists.find(p => p.id === plId);
+    const el = document.getElementById(`vl-${plId}`);
+    if (pl && el) el.innerHTML = renderVideoRowsHtml(pl, getPlState(plId, 0));
+  }
+
   function togglePlaylistExpand(plId) {
-    document.getElementById(`pv-${plId}`).classList.toggle('expanded');
-    document.querySelector(`.playlist-toggle[data-playlist="${plId}"]`).classList.toggle('expanded');
+    const st = getPlState(plId, 0);
+    st.open = !st.open;
+    const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
+    if (subj) renderPlaylists(subj);
   }
 
-  function filterVideos(plId, filter, btn) {
-    const container = document.getElementById(`pv-${plId}`);
-    container.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    container.dataset.filter = filter;
-    applyVideoFilters(plId);
+  function setVideoFilter(plId, filter) {
+    const st = getPlState(plId, 0);
+    st.filter = filter;
+    st.page = 1;
+    const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
+    if (subj) renderPlaylists(subj);
   }
 
-  function searchPlaylist(plId, query) {
-    const container = document.getElementById(`pv-${plId}`);
-    container.dataset.search = query.trim().toLowerCase();
-    applyVideoFilters(plId);
+  function setVideoSearch(plId, query) {
+    const st = getPlState(plId, 0);
+    st.search = query;
+    st.page = 1;
+    updateVideoListOnly(plId);
   }
 
-  function applyVideoFilters(plId) {
-    const container = document.getElementById(`pv-${plId}`);
-    const filter = container.dataset.filter || 'all';
-    const search = container.dataset.search || '';
-    container.querySelectorAll('.video-item').forEach(item => {
-      const status = item.dataset.status;
-      const title = item.dataset.title || '';
-      const matchesFilter =
-        filter === 'all' ||
-        (filter === 'completed' && status.includes('completed')) ||
-        (filter === 'pending' && !status.includes('completed')) ||
-        (filter === 'revision' && status.includes('revision'));
-      const matchesSearch = !search || title.includes(search);
-      item.style.display = matchesFilter && matchesSearch ? '' : 'none';
-    });
+  function changePage(plId, delta) {
+    const st = getPlState(plId, 0);
+    st.page = Math.max(1, st.page + delta);
+    updateVideoListOnly(plId);
+  }
+
+  function toggleShowAll(plId) {
+    const st = getPlState(plId, 0);
+    st.showAll = !st.showAll;
+    updateVideoListOnly(plId);
   }
 
   function toggleVideoComplete(plId, vId) {
@@ -561,7 +652,7 @@ const Study = (() => {
     if (video) video.completed = !video.completed;
     Storage.set('study', data);
     renderSubjectDetail();
-    renderSubjectList();
+    renderSidebar();
   }
 
   function toggleVideoRevision(plId, vId) {
@@ -584,7 +675,7 @@ const Study = (() => {
     if (note === null) return;
     video.notes = note.trim();
     Storage.set('study', data);
-    renderSubjectDetail();
+    updateVideoListOnly(plId);
   }
 
   function deletePlaylist(plId) {
@@ -594,18 +685,18 @@ const Study = (() => {
     if (subj) subj.playlists = subj.playlists.filter(p => p.id !== plId);
     Storage.set('study', data);
     renderSubjectDetail();
-    renderSubjectList();
+    renderSidebar();
     App.toast('Playlist deleted', 'info');
   }
 
   // ════════ MATERIALS & RESEARCH PAPERS ════════
   function initMaterialUI() {
     document.getElementById('add-material-btn').addEventListener('click', addMaterial);
-    document.querySelectorAll('#material-filters .filter-btn').forEach(btn => {
+    document.querySelectorAll('#material-filters .chip').forEach(btn => {
       btn.addEventListener('click', () => {
         materialFilter = btn.dataset.mfilter;
-        document.querySelectorAll('#material-filters .filter-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll('#material-filters .chip').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
         const subj = Storage.get('study').subjects.find(s => s.id === currentSubjectId);
         if (subj) renderMaterials(subj);
       });
@@ -634,15 +725,12 @@ const Study = (() => {
 
   function renderMaterials(subj) {
     const container = document.getElementById('materials-container');
-    const typeIcons = {
-      paper: '📄', scratch: '🛠️', 'open-problem': '🔬',
-      article: '📰', book: '📕', docs: '📋', other: '📎',
-    };
     const typeLabels = {
-      paper: 'Paper', scratch: 'From Scratch', 'open-problem': 'Open Problem',
-      article: 'Article', book: 'Book', docs: 'Docs', other: 'Other',
+      paper: '📄 Paper', scratch: '🛠️ From Scratch', 'open-problem': '🔬 Open Problem',
+      article: '📰 Article', book: '📕 Book', docs: '📋 Docs', other: '📎 Other',
     };
-    const statusLabels = { 'to-read': '📋 To Read', reading: '📖 Reading', completed: '✅ Done' };
+    const statusLabels = { 'to-read': 'To read', reading: 'Reading', completed: 'Done' };
+    const statusCls = { 'to-read': 'wn', reading: 'ac', completed: 'ok' };
 
     const items = (subj.materials || []).filter(m => {
       if (materialFilter === 'all') return true;
@@ -651,22 +739,26 @@ const Study = (() => {
     });
 
     if (items.length === 0) {
-      container.innerHTML = '<div class="empty-state"><p>No matching materials. Attach research papers, open problems, or build-from-scratch blueprints above.</p></div>';
+      container.innerHTML = '<div class="card empty-state" style="grid-column:1/-1"><p>No matching materials. Attach research papers, open problems, or build-from-scratch blueprints above.</p></div>';
       return;
     }
 
     container.innerHTML = items.map(m => `
-      <div class="material-item">
-        <span class="material-type-icon" title="${typeLabels[m.type] || 'Material'}">${typeIcons[m.type] || '📎'}</span>
-        <div class="material-info">
-          <div class="material-title">
-            ${m.url ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener">${escapeHtml(m.title)}</a>` : escapeHtml(m.title)}
-          </div>
-          ${m.notes ? `<div class="material-subnote">${escapeHtml(m.notes)}</div>` : ''}
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="row">
+          <span class="badge ac">${typeLabels[m.type] || '📎 Material'}</span>
+          <span class="sp"></span>
+          <button class="del-x" onclick="Study.deleteMaterial('${m.id}')" title="Delete" type="button">✕</button>
         </div>
-        <div class="material-meta-actions">
-          <button class="material-status ${m.status}" onclick="Study.cycleStatus('${m.id}')">${statusLabels[m.status] || '📋 To Read'}</button>
-          <button class="delete-task" onclick="Study.deleteMaterial('${m.id}')">✕</button>
+        <h3 style="font-size:15px">
+          ${m.url ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener" style="color:var(--tx);text-decoration:none">${escapeHtml(m.title)} ↗</a>` : escapeHtml(m.title)}
+        </h3>
+        <p class="mu" style="flex:1">${escapeHtml(m.notes || 'No notes attached yet.')}</p>
+        <div class="row">
+          <span class="sp"></span>
+          <button class="badge ${statusCls[m.status] || 'wn'}" style="border:0;cursor:pointer" onclick="Study.cycleStatus('${m.id}')" title="Click to cycle status" type="button">
+            ${statusLabels[m.status] || 'To read'}
+          </button>
         </div>
       </div>
     `).join('');
@@ -691,32 +783,40 @@ const Study = (() => {
     renderSubjectDetail();
   }
 
-  // ════════ NOTES ════════
+  // ════════ AUTO-SAVING NOTES ════════
   function initNotesUI() {
     const editor = document.getElementById('subject-notes');
-    editor.addEventListener('input', () => {
-      document.getElementById('notes-char-count').textContent = `${editor.value.length} chars`;
-    });
-    document.getElementById('save-notes-btn').addEventListener('click', () => {
+    const saveNow = (showToast) => {
       const data = Storage.get('study');
       const subj = data.subjects.find(s => s.id === currentSubjectId);
       if (!subj) return;
       subj.notes = editor.value;
       Storage.set('study', data);
-      App.toast('Subject notes saved!', 'success');
+      if (showToast) App.toast('Subject notes saved!', 'success');
+    };
+
+    editor.addEventListener('input', () => {
+      document.getElementById('notes-char-count').textContent = `${editor.value.length} chars`;
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = setTimeout(() => saveNow(false), 400);
+    });
+
+    document.getElementById('save-notes-btn').addEventListener('click', () => {
+      clearTimeout(noteSaveTimer);
+      saveNow(true);
     });
   }
 
   function escapeHtml(text) {
     const div = document.createElement('div');
-    div.textContent = text;
+    div.textContent = String(text || '');
     return div.innerHTML;
   }
 
   return {
-    init, refresh, selectSubject,
+    init, refresh, openSubject, showLibrary,
     refreshPlaylist: id => extractAndSavePlaylist(id),
-    togglePlaylistExpand, filterVideos, searchPlaylist,
+    togglePlaylistExpand, setVideoFilter, setVideoSearch, changePage, toggleShowAll,
     toggleVideoComplete, toggleVideoRevision, editVideoNote, deletePlaylist,
     cycleStatus, deleteMaterial,
   };

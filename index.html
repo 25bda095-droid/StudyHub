@@ -1,371 +1,493 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StudyHub — Your Personal Study & Research Command Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>StudyHub</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Nunito:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23c9674a'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>学</text></svg>">
 </head>
 <body>
-  <!-- ═══════════ TOP NAV ═══════════ -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <span class="logo">🧠 StudyHub</span>
-      <span class="cache-badge" title="All data saved locally in your browser cache (localStorage). Export JSON regularly for backup.">💾 Local Cache</span>
-    </div>
-    <nav class="topbar-nav">
-      <button class="nav-btn active" data-section="planner">📋 Planner</button>
-      <button class="nav-btn" data-section="study">📚 Study</button>
-      <button class="nav-btn" data-section="projects">🔬 Projects</button>
+  <!-- ═══════════ STICKY HEADER ═══════════ -->
+  <header class="top">
+    <div class="brand"><i>学</i><span>StudyHub</span></div>
+    <nav class="tabs" id="desktop-tabs" aria-label="Primary navigation">
+      <button class="tab on" data-section="planner">Planner</button>
+      <button class="tab" data-section="study">Study</button>
+      <button class="tab" data-section="projects">Projects</button>
     </nav>
-    <div class="topbar-right">
-      <button class="icon-btn" id="export-btn" title="Export Backup JSON (Ctrl+E)">💾</button>
-      <button class="icon-btn" id="import-btn" title="Import Backup JSON (Ctrl+I)">📂</button>
-      <button class="icon-btn" id="theme-toggle" title="Toggle Theme (Ctrl+D)">🌙</button>
-      <button class="icon-btn" id="settings-btn" title="Settings & Cache Info">⚙️</button>
+    <div class="sp"></div>
+    <div class="search">
+      <input id="global-search" placeholder="Search everything  ( / )" autocomplete="off" aria-label="Global search">
+      <div class="search-res" id="search-results"></div>
     </div>
+    <span class="save-pill"><i class="dot"></i><span id="autosave-status">Saved</span></span>
+    <button class="ic" id="export-btn" title="Export Backup JSON (Ctrl+E)" aria-label="Export JSON">💾</button>
+    <button class="ic" id="import-btn" title="Import Backup JSON (Ctrl+I)" aria-label="Import JSON">📂</button>
+    <button class="ic" id="theme-toggle" title="Toggle Theme (Ctrl+D)" aria-label="Toggle Theme">🌙</button>
+    <button class="ic" id="settings-btn" title="Settings & Cache" aria-label="Settings">⚙</button>
   </header>
-  <input type="file" id="import-file" accept=".json" style="display:none">
-
-  <!-- ═══════════ SETTINGS MODAL ═══════════ -->
-  <div class="modal-overlay" id="settings-modal">
-    <div class="modal">
-      <div class="modal-header">
-        <h2>⚙️ Settings & Cache</h2>
-        <button class="close-btn" data-close="settings-modal">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="setting-group">
-          <label>YouTube Data API v3 Key (optional)</label>
-          <input type="text" id="yt-api-key" placeholder="AIzaSy... (from Google Cloud Console)">
-          <small>Optional: Leave empty to use built-in keyless extraction (Piped, Invidious & CORS fallback).</small>
-        </div>
-        <div class="setting-group">
-          <label>Default Pomodoro Preset</label>
-          <select id="default-preset">
-            <option value="25/5">Classic (25m Focus / 5m Break)</option>
-            <option value="40/10">Extended Flow (40m Focus / 10m Break)</option>
-            <option value="60/20">Deep Work (60m Focus / 20m Break)</option>
-          </select>
-        </div>
-        <div class="setting-group">
-          <label class="checkbox-label">
-            <input type="checkbox" id="auto-start-break"> Auto-start break / next session timer
-          </label>
-        </div>
-        <div class="setting-group storage-info">
-          <label>Browser Cache Usage (localStorage)</label>
-          <div class="storage-bar"><div class="storage-fill" id="storage-fill"></div></div>
-          <small id="storage-text">Calculating...</small>
-        </div>
-        <div class="setting-group data-actions">
-          <label>Starter Pack & Reset</label>
-          <div class="btn-row">
-            <button class="btn btn-secondary btn-sm" id="load-sample-btn">🚀 Load ML/DL/RAG Sample Plan</button>
-            <button class="btn btn-danger btn-sm" id="clear-all-btn">🗑️ Clear All Cache</button>
-          </div>
-          <small>Tip: Export a JSON backup before clearing browser history or switching devices.</small>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-primary" id="save-settings">Save Settings</button>
-      </div>
-    </div>
-  </div>
+  <input type="file" id="import-file" accept=".json" hidden>
 
   <!-- ═══════════ MAIN CONTENT ═══════════ -->
-  <main class="main-content">
+  <main class="main-wrap">
 
     <!-- ════════ SECTION 1: PLANNER ════════ -->
     <section id="planner" class="dashboard active">
-      <div class="dashboard-grid planner-grid">
+      <div class="row sub">
+        <div>
+          <h1 id="planner-greeting">Good evening</h1>
+          <div class="mu" id="planner-date">Today</div>
+        </div>
+        <span class="sp"></span>
+        <div style="min-width:220px">
+          <div class="mu" id="today-summary-text">Today 0% complete</div>
+          <div class="bar"><b id="today-summary-bar"></b></div>
+        </div>
+      </div>
 
-        <!-- Pomodoro Timer -->
-        <div class="card pomodoro-card">
-          <div class="card-header-row">
-            <h3>🍅 Pomodoro Timer</h3>
-            <span class="focus-science-tip" id="preset-science-tip">Classic cadence — great for starting momentum</span>
-          </div>
-          <div class="pomodoro-presets">
-            <button class="preset-btn active" data-focus="25" data-break="5">25 / 5</button>
-            <button class="preset-btn" data-focus="40" data-break="10">40 / 10</button>
-            <button class="preset-btn" data-focus="60" data-break="20">60 / 20</button>
-            <button class="preset-btn" data-focus="custom" data-break="custom" id="custom-preset-btn">Custom</button>
-          </div>
-          <div class="custom-timer-inputs" id="custom-timer-inputs" style="display:none">
-            <label>Focus (min): <input type="number" id="custom-focus-min" min="1" max="180" value="50"></label>
-            <label>Break (min): <input type="number" id="custom-break-min" min="1" max="60" value="10"></label>
-            <button class="btn btn-primary btn-sm" id="apply-custom-timer">Apply</button>
-          </div>
-          <div class="timer-display">
-            <svg class="timer-ring" viewBox="0 0 200 200">
-              <circle class="ring-bg" cx="100" cy="100" r="90"/>
-              <circle class="ring-progress" cx="100" cy="100" r="90" id="timer-progress"/>
+      <!-- Signature Pomodoro Hero with Animated Boy Scene -->
+      <div class="hero">
+        <div id="scene" class="focus" role="img" aria-label="A student with headphones: studying at his desk in focus mode, resting on his bed in break mode">
+          <!-- Focus Room SVG -->
+          <svg class="sc fs" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="daySky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#cfe6f0"/>
+                <stop offset="1" stop-color="#fbefd0"/>
+              </linearGradient>
+              <linearGradient id="duskSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#efc0a8"/>
+                <stop offset="1" stop-color="#cfa0b4"/>
+              </linearGradient>
+              <linearGradient id="sunsetGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#9a86c0"/>
+                <stop offset=".6" stop-color="#e8a0b8"/>
+                <stop offset="1" stop-color="#f6b97a"/>
+              </linearGradient>
+            </defs>
+            <rect width="640" height="360" fill="#f4e1c8"/>
+            <rect x="392" y="62" width="170" height="130" rx="4" fill="url(#daySky)" stroke="#b98f6e" stroke-width="6"/>
+            <circle cx="520" cy="100" r="18" fill="#fff6d8"/>
+            <g class="cl">
+              <ellipse cx="430" cy="92" rx="24" ry="8" fill="#fff" opacity=".85"/>
+              <ellipse cx="450" cy="86" rx="16" ry="7" fill="#fff" opacity=".85"/>
+            </g>
+            <path d="M477 62v130M392 127h170" stroke="#b98f6e" stroke-width="5"/>
+            <polygon class="ray" points="392,192 562,192 610,264 360,264" fill="#fff3c8"/>
+            <rect y="252" width="640" height="108" fill="#b8825c"/>
+            <rect y="252" width="640" height="8" fill="#cc9a6c"/>
+            <rect x="548" y="176" width="24" height="100" rx="8" fill="#8d5f43"/>
+            <rect x="236" y="236" width="62" height="16" fill="#c9674a"/>
+            <rect x="240" y="222" width="54" height="14" fill="#7f9c78"/>
+            <rect x="244" y="210" width="46" height="12" fill="#d9a441"/>
+            <polygon points="236,268 330,268 344,290 222,290" fill="#fffaf0" stroke="#d6b995"/>
+            <path d="M244 276h80M240 283h82" stroke="#e6d9c4"/>
+            <rect x="304" y="232" width="22" height="20" rx="4" fill="#fffaf0" stroke="#d6b995"/>
+            <path d="M326 238q8 0 8 6t-8 5" stroke="#d6b995" stroke-width="3" fill="none"/>
+            <path class="stm" d="M311 228q-4-8 0-14" stroke="#b99a80" stroke-width="2" fill="none"/>
+            <path class="stm s2" d="M319 228q4-8 0-14" stroke="#b99a80" stroke-width="2" fill="none"/>
+            <polygon points="340,254 436,254 446,264 330,264" fill="#c9ccd2"/>
+            <polygon points="348,254 344,194 408,188 410,254" fill="#4a4350"/>
+            <polygon points="354,250 351,200 402,196 404,250" fill="#fbecd0"/>
+            <rect class="ln" x="360" y="208" width="34" height="4" fill="#c9674a"/>
+            <rect class="ln" x="360" y="218" width="26" height="4" fill="#7f9c78"/>
+            <rect class="ln" x="360" y="228" width="38" height="4" fill="#d99a98"/>
+            <rect class="ln" x="360" y="238" width="20" height="4" fill="#d9a441"/>
+            <circle class="ray" cx="578" cy="190" r="44" fill="#ffd98a"/>
+            <ellipse cx="606" cy="252" rx="16" ry="5" fill="#8d5f43"/>
+            <path d="M606 250V196L580 168" stroke="#8d5f43" stroke-width="5" fill="none"/>
+            <polygon points="556,166 592,160 600,184 566,190" fill="#f0b765"/>
+            <g class="sw">
+              <path d="M470 266Q466 192 500 172Q548 184 552 266Z" fill="#9db39a"/>
+              <rect x="488" y="146" width="20" height="30" fill="#e8b994"/>
+              <g transform="translate(498 122)">
+                <g class="hsw">
+                  <circle r="29" fill="#f2c8a6"/>
+                  <path d="M28 2Q36 -40 -4 -42Q-42 -38 -32 -10Q-18 -24 -4 -20Q14 -20 22 6Z" fill="#2c2230"/>
+                  <ellipse class="bl" cx="-14" cy="-2" rx="3.5" ry="5" fill="#2c2230"/>
+                  <path d="M-16 14q5 3 10 0" stroke="#a5503a" stroke-width="2.5" fill="none"/>
+                  <circle cx="-18" cy="8" r="5" fill="#e98f84" opacity=".5"/>
+                  <path d="M14 -10Q10 -46 -10 -42Q-30 -38 -30 -22" stroke="#3a3340" stroke-width="6" fill="none" stroke-linecap="round"/>
+                  <ellipse cx="12" cy="2" rx="10" ry="14" fill="#e0907a" stroke="#3a3340" stroke-width="3"/>
+                </g>
+              </g>
+              <g class="tp1">
+                <path d="M490 192Q440 222 394 246" stroke="#9db39a" stroke-width="15" fill="none" stroke-linecap="round"/>
+                <circle cx="394" cy="248" r="7" fill="#f2c8a6"/>
+              </g>
+              <g class="tp2">
+                <path d="M500 196Q452 230 404 251" stroke="#8ea58b" stroke-width="15" fill="none" stroke-linecap="round"/>
+                <circle cx="404" cy="252" r="7" fill="#f2c8a6"/>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Break Bedroom SVG -->
+          <svg class="sc bs" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="640" height="360" fill="url(#duskSky)"/>
+            <rect x="330" y="64" width="190" height="128" rx="4" fill="url(#sunsetGrad)" stroke="#a9744f" stroke-width="6"/>
+            <circle cx="420" cy="168" r="22" fill="#ffd9a0"/>
+            <g class="cl">
+              <ellipse cx="370" cy="110" rx="26" ry="8" fill="#ffd0d8" opacity=".8"/>
+              <ellipse cx="480" cy="132" rx="20" ry="7" fill="#ffd0d8" opacity=".8"/>
+            </g>
+            <path d="M425 64v128M330 128h190" stroke="#a9744f" stroke-width="5"/>
+            <rect x="320" y="190" width="210" height="8" fill="#a9744f"/>
+            <rect x="470" y="166" width="44" height="24" rx="4" fill="#4a4350"/>
+            <circle cx="486" cy="178" r="7" fill="#6a6272"/>
+            <path d="M150 70Q260 100 380 70Q500 100 620 70" stroke="#8d5f43" stroke-width="1.5" fill="none"/>
+            <g class="ray" fill="#ffe3a0">
+              <circle cx="205" cy="86" r="4"/>
+              <circle cx="290" cy="88" r="4"/>
+              <circle cx="390" cy="72" r="4"/>
+              <circle cx="470" cy="85" r="4"/>
+              <circle cx="560" cy="86" r="4"/>
+            </g>
+            <rect x="140" y="262" width="500" height="60" fill="#a9744f"/>
+            <rect x="596" y="160" width="30" height="130" rx="6" fill="#8d5f43"/>
+            <rect x="150" y="236" width="450" height="34" rx="10" fill="#f3e6d6"/>
+            <ellipse cx="556" cy="232" rx="50" ry="20" fill="#fffaf0"/>
+            <polygon class="ray" points="330,198 520,198 600,262 300,262" fill="#ffd9a0"/>
+            <g class="br">
+              <path d="M440 238V214Q442 200 470 198L524 200L528 238Z" fill="#9db39a"/>
+              <path d="M510 214Q486 224 466 216" stroke="#8ea58b" stroke-width="12" fill="none" stroke-linecap="round"/>
+              <circle cx="462" cy="216" r="6" fill="#f2c8a6"/>
+              <rect x="448" y="206" width="8" height="16" rx="2" fill="#3a3340"/>
+            </g>
+            <g transform="translate(552 206) rotate(80)">
+              <g class="hsw">
+                <circle r="29" fill="#f2c8a6"/>
+                <path d="M28 2Q36 -40 -4 -42Q-42 -38 -32 -10Q-18 -24 -4 -20Q14 -20 22 6Z" fill="#2c2230"/>
+                <path d="M-20 -1q5 5 10 0M-18 14q6 6 12 0" stroke="#2c2230" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <circle cx="-18" cy="8" r="5" fill="#e98f84" opacity=".5"/>
+                <path d="M14 -10Q10 -46 -10 -42Q-30 -38 -30 -22" stroke="#3a3340" stroke-width="6" fill="none" stroke-linecap="round"/>
+                <ellipse cx="12" cy="2" rx="10" ry="14" fill="#e0907a" stroke="#3a3340" stroke-width="3"/>
+              </g>
+            </g>
+            <path d="M556 222Q520 264 462 220" stroke="#3a3340" stroke-width="1.5" fill="none"/>
+            <g class="br">
+              <path d="M150 238Q150 196 200 192L452 196Q452 214 448 240Z" fill="#d99a98"/>
+              <path d="M200 200Q300 214 440 204" stroke="#c9807e" stroke-width="3" fill="none"/>
+            </g>
+            <text class="note" x="500" y="150">♪</text>
+            <text class="note n2" x="540" y="128">♫</text>
+            <text class="note n3" x="470" y="120">♪</text>
+          </svg>
+        </div>
+
+        <!-- Floating Glassmorphic Pomodoro Panel -->
+        <div class="panel">
+          <div class="ringw">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" class="rt"/>
+              <circle id="timer-progress" cx="50" cy="50" r="46" class="rp"/>
             </svg>
-            <div class="timer-text">
-              <span id="timer-minutes">25</span>:<span id="timer-seconds">00</span>
-              <div class="timer-label" id="timer-label">Focus Time</div>
+            <div class="rc">
+              <span class="pill" id="timer-pill">FOCUS</span>
+              <div class="timer-digits"><span id="timer-minutes">25</span>:<span id="timer-seconds">00</span></div>
             </div>
           </div>
-          <div class="timer-controls">
-            <button class="btn btn-primary" id="timer-start">▶ Start</button>
-            <button class="btn btn-secondary" id="timer-skip" title="Skip to Break / Focus">⏭ Skip</button>
-            <button class="btn btn-secondary" id="timer-reset">↺ Reset</button>
+          <div class="mu" id="timer-next" style="text-align:center;margin-bottom:8px">Up next: 5 min break</div>
+          <input id="pomo-task-input" class="task-line" placeholder="What are we working on?" aria-label="Current focus task">
+
+          <div class="row" style="margin-bottom:6px;gap:6px">
+            <button class="chip preset-btn on" data-focus="25" data-break="5">25/5</button>
+            <button class="chip preset-btn" data-focus="40" data-break="10">40/10</button>
+            <button class="chip preset-btn" data-focus="60" data-break="20">60/20</button>
+            <button class="chip preset-btn" data-focus="custom" data-break="custom" id="custom-preset-btn">Custom</button>
           </div>
-          <div class="session-count">
-            Today: <strong id="session-count">0</strong> sessions (<strong id="today-minutes">0</strong>m) | All-time: <strong id="total-sessions">0</strong>
+          <div class="mu" id="preset-science-tip" style="font-size:11.5px;margin-bottom:8px">Classic cadence — prevents mental fatigue</div>
+
+          <div class="custom-timer-row" id="custom-timer-inputs" style="display:none">
+            <span>Focus</span>
+            <input type="number" id="custom-focus-min" min="1" max="180" value="50" aria-label="Custom focus minutes">
+            <span>Break</span>
+            <input type="number" id="custom-break-min" min="1" max="60" value="10" aria-label="Custom break minutes">
+            <button class="btn sm" id="apply-custom-timer">Apply</button>
+          </div>
+
+          <div class="ctl">
+            <button class="btn" id="timer-start">Start</button>
+            <button class="btn g" id="timer-skip" title="Skip phase (S)">Skip</button>
+            <button class="btn g" id="timer-reset" title="Reset timer (R)">Reset</button>
+          </div>
+
+          <div class="dots" id="session-dots"></div>
+          <div class="mu">
+            Today: <strong id="session-count">0</strong> sessions (<strong id="today-minutes">0</strong>m) · Total: <strong id="total-sessions">0</strong>
           </div>
         </div>
+      </div>
 
-        <!-- Ambient Sounds -->
-        <div class="card ambient-card">
-          <div class="card-header-row">
-            <h3>🎵 Ambient Soundscape Mixer</h3>
-            <span class="muted-hint">Mix multiple sounds together</span>
-          </div>
-          <div class="sound-presets">
-            <button class="sound-preset-btn" data-preset="study">📖 Deep Study</button>
-            <button class="sound-preset-btn" data-preset="cozy">🔥 Cozy Cabin</button>
-            <button class="sound-preset-btn" data-preset="nature">🌳 Forest Rain</button>
-            <button class="sound-preset-btn" data-preset="night">🌙 Night Focus</button>
-            <button class="sound-preset-btn" data-preset="silence">🔇 Mute All</button>
-          </div>
-          <div class="sound-grid" id="sound-grid">
-            <!-- Dynamically populated -->
-          </div>
-          <div class="master-volume">
-            <label>🔊 Master</label>
-            <input type="range" id="master-volume" min="0" max="100" value="70">
-            <span id="master-volume-val">70%</span>
-          </div>
-        </div>
-
+      <!-- Lower Planner Cards Grid -->
+      <div class="grid g2" style="margin-top:18px">
         <!-- Daily Routine -->
-        <div class="card daily-card">
-          <div class="card-header-row">
-            <h3>📅 Daily Routine</h3>
-            <div class="card-inline-actions">
-              <button class="btn btn-secondary btn-sm" id="daily-template-btn" title="Add default study routine">+ Study Template</button>
-              <button class="btn btn-secondary btn-sm" id="daily-clear-done">Clear Done</button>
-            </div>
+        <div class="card">
+          <div class="row sub">
+            <h3>📅 Daily routine</h3>
+            <span class="sp"></span>
+            <button class="chip" id="daily-template-btn">+ Study template</button>
+            <button class="chip" id="daily-clear-done">Clear done</button>
           </div>
-          <div class="task-input-row">
-            <input type="text" id="daily-input" placeholder="Add a daily routine item (e.g., Watch 2 ML videos, Solve 2 LeetCode)..." class="task-input">
-            <input type="time" id="daily-time" class="time-input" title="Optional scheduled time">
-            <button class="btn btn-primary btn-sm" id="daily-add">+ Add</button>
+          <div class="inp-row">
+            <input type="text" id="daily-input" placeholder="Add routine item..." class="inp inp-grow">
+            <input type="time" id="daily-time" class="inp" style="width:110px" aria-label="Routine time">
+            <button class="btn sm" id="daily-add">+ Add</button>
           </div>
-          <div class="task-progress">
-            <div class="progress-bar"><div class="progress-fill" id="daily-progress"></div></div>
-            <span id="daily-progress-text">0/0</span>
+          <div class="row sub">
+            <div class="bar ok" style="flex:1"><b id="daily-progress"></b></div>
+            <span class="mu" id="daily-progress-text">0/0</span>
           </div>
-          <ul class="task-list" id="daily-list"></ul>
+          <div class="task-scroll" id="daily-list"></div>
+        </div>
+
+        <!-- Ambient Soundscape Mixer -->
+        <div class="card">
+          <div class="row sub">
+            <h3>🎵 Ambient sounds</h3>
+            <span class="sp"></span>
+            <span class="mu">Mix multiple</span>
+          </div>
+          <div class="row sub" style="gap:6px">
+            <button class="chip sound-preset-btn" data-preset="study">📖 Study</button>
+            <button class="chip sound-preset-btn" data-preset="cozy">🔥 Cozy</button>
+            <button class="chip sound-preset-btn" data-preset="nature">🌳 Forest</button>
+            <button class="chip sound-preset-btn" data-preset="night">🌙 Night</button>
+            <button class="chip sound-preset-btn" data-preset="silence">🔇 Mute</button>
+          </div>
+          <div class="sound-grid" id="sound-grid"></div>
+          <div class="master-volume">
+            <label for="master-volume">🔊 Master</label>
+            <input type="range" id="master-volume" min="0" max="100" value="70">
+            <span class="mu" id="master-volume-val">70%</span>
+          </div>
         </div>
 
         <!-- Weekly Targets -->
-        <div class="card weekly-card">
-          <div class="card-header-row">
-            <h3>📊 Weekly Targets</h3>
-            <div class="week-selector">
-              <button class="btn btn-secondary btn-sm" id="week-prev">◀</button>
-              <span id="week-label">Week 48, 2026</span>
-              <button class="btn btn-secondary btn-sm" id="week-next">▶</button>
-            </div>
+        <div class="card">
+          <div class="row sub">
+            <h3>📊 Weekly targets</h3>
+            <span class="sp"></span>
+            <button class="chip" id="week-prev" aria-label="Previous week">◀</button>
+            <span class="mu" id="week-label" style="font-weight:700">Week 48</span>
+            <button class="chip" id="week-next" aria-label="Next week">▶</button>
           </div>
-          <div class="task-input-row">
-            <input type="text" id="weekly-input" placeholder="Add a weekly target..." class="task-input">
-            <select id="weekly-priority" class="priority-select" title="Priority">
+          <div class="inp-row">
+            <input type="text" id="weekly-input" placeholder="Add weekly target..." class="inp inp-grow">
+            <select id="weekly-priority" class="inp" style="width:62px" aria-label="Weekly target priority">
               <option value="medium">🟡</option>
               <option value="high">🔴</option>
               <option value="low">🟢</option>
             </select>
-            <button class="btn btn-primary btn-sm" id="weekly-add">+ Add</button>
+            <button class="btn sm" id="weekly-add">+ Add</button>
           </div>
-          <div class="task-progress">
-            <div class="progress-bar"><div class="progress-fill" id="weekly-progress"></div></div>
-            <span id="weekly-progress-text">0/0</span>
+          <div class="row sub">
+            <div class="bar" style="flex:1"><b id="weekly-progress"></b></div>
+            <span class="mu" id="weekly-progress-text">0/0</span>
           </div>
-          <ul class="task-list" id="weekly-list"></ul>
+          <div class="task-scroll" id="weekly-list"></div>
         </div>
 
         <!-- Monthly Targets -->
-        <div class="card monthly-card">
-          <div class="card-header-row">
-            <h3>📆 Monthly Targets</h3>
-            <div class="month-selector">
-              <button class="btn btn-secondary btn-sm" id="month-prev">◀</button>
-              <span id="month-label">November 2026</span>
-              <button class="btn btn-secondary btn-sm" id="month-next">▶</button>
-            </div>
+        <div class="card">
+          <div class="row sub">
+            <h3>📆 Monthly targets</h3>
+            <span class="sp"></span>
+            <button class="chip" id="month-prev" aria-label="Previous month">◀</button>
+            <span class="mu" id="month-label" style="font-weight:700">November 2026</span>
+            <button class="chip" id="month-next" aria-label="Next month">▶</button>
           </div>
-          <div class="task-input-row">
-            <input type="text" id="monthly-input" placeholder="Add a monthly target..." class="task-input">
-            <select id="monthly-priority" class="priority-select" title="Priority">
+          <div class="inp-row">
+            <input type="text" id="monthly-input" placeholder="Add monthly target..." class="inp inp-grow">
+            <select id="monthly-priority" class="inp" style="width:62px" aria-label="Monthly target priority">
               <option value="medium">🟡</option>
               <option value="high">🔴</option>
               <option value="low">🟢</option>
             </select>
-            <button class="btn btn-primary btn-sm" id="monthly-add">+ Add</button>
+            <button class="btn sm" id="monthly-add">+ Add</button>
           </div>
-          <div class="task-progress">
-            <div class="progress-bar"><div class="progress-fill" id="monthly-progress"></div></div>
-            <span id="monthly-progress-text">0/0</span>
+          <div class="row sub">
+            <div class="bar ok" style="flex:1"><b id="monthly-progress"></b></div>
+            <span class="mu" id="monthly-progress-text">0/0</span>
           </div>
-          <ul class="task-list" id="monthly-list"></ul>
+          <div class="task-scroll" id="monthly-list"></div>
         </div>
 
+        <!-- Study Activity Heatmap -->
+        <div class="card" style="grid-column:1 / -1">
+          <div class="row sub">
+            <h3>🔥 Study activity</h3>
+            <span class="sp"></span>
+            <span class="mu">Last 12 weeks (Pomodoro sessions + completed tasks)</span>
+          </div>
+          <div class="heat" id="activity-heatmap"></div>
+        </div>
       </div>
     </section>
 
     <!-- ════════ SECTION 2: STUDY ════════ -->
     <section id="study" class="dashboard">
-      <div class="study-layout">
-        <!-- Sidebar: Subject list -->
-        <aside class="study-sidebar">
-          <div class="sidebar-header">
-            <h3>📂 Subjects</h3>
-            <span class="muted-hint" id="overall-study-stat">0 subjects</span>
-          </div>
-          <button class="btn btn-primary btn-block" id="add-subject-btn">+ New Subject</button>
-          <ul class="subject-list" id="subject-list"></ul>
+      <div class="lay">
+        <!-- Sidebar -->
+        <aside class="side card">
+          <button class="it on" id="study-library-btn"><b>📚 Library</b> <span class="mu" id="overall-study-stat" style="float:right">0</span></button>
+          <div id="subject-list" style="margin:6px 0 10px"></div>
+          <button class="btn sm block" id="add-subject-btn">+ New Subject</button>
         </aside>
 
-        <!-- Main: Subject detail -->
-        <div class="study-main" id="study-main">
-          <div class="empty-state" id="study-empty">
-            <div class="empty-icon">📚</div>
-            <h3>Select or Create a Subject</h3>
-            <p>Add subjects like Machine Learning, Deep Learning, RAG, etc. Paste YouTube playlists to auto-extract video checklists, attach research papers, and track revision.</p>
+        <!-- Main Study Area -->
+        <div id="study-main" style="min-width:0">
+          <!-- Library Overview -->
+          <div id="study-library-view">
+            <div class="row sub">
+              <div>
+                <h1>Your library</h1>
+                <p class="mu">Continue your playlists, open research papers, and build-from-scratch notes.</p>
+              </div>
+            </div>
+            <div class="grid g3" id="study-library-grid"></div>
+            <div class="empty-state" id="study-empty" style="display:none">
+              <div class="empty-icon">📚</div>
+              <h3>No Subjects Yet</h3>
+              <p class="mu">Click "+ New Subject" to track YouTube playlists, research papers, and notes.</p>
+            </div>
           </div>
 
-          <div class="subject-detail" id="subject-detail" style="display:none">
-            <div class="subject-header">
-              <div>
-                <h2 id="subject-title">Subject Name</h2>
-                <div class="subject-summary" id="subject-summary">0 videos · 0 papers</div>
-              </div>
-              <div class="subject-actions">
-                <button class="btn btn-secondary btn-sm" id="edit-subject-btn">✏️ Edit</button>
-                <button class="btn btn-danger btn-sm" id="delete-subject-btn">🗑️ Delete</button>
-              </div>
+          <!-- Subject Detail View -->
+          <div id="subject-detail" style="display:none">
+            <div class="row sub">
+              <button class="chip" id="back-to-library">← Library</button>
+              <span class="sp"></span>
+              <button class="chip" id="edit-subject-btn">✏️ Edit</button>
+              <button class="chip" id="delete-subject-btn">🗑️ Delete</button>
+            </div>
+            <h1 id="subject-title">Subject</h1>
+            <p class="mu sub" id="subject-summary">0 videos · 0 papers</p>
+
+            <div class="row sub" id="study-tabs">
+              <button class="chip tab-btn on" data-tab="playlists">🎬 Playlists</button>
+              <button class="chip tab-btn" data-tab="materials">📄 Papers & materials</button>
+              <button class="chip tab-btn" data-tab="notes">📝 Notes</button>
             </div>
 
-            <!-- Tabs -->
-            <div class="tabs">
-              <button class="tab-btn active" data-tab="playlists">🎬 YouTube Playlists</button>
-              <button class="tab-btn" data-tab="materials">📄 Research Papers & Materials</button>
-              <button class="tab-btn" data-tab="notes">📝 Subject Notes</button>
-            </div>
-
-            <!-- Tab: Playlists -->
-            <div class="tab-content active" id="tab-playlists">
-              <div class="playlist-add">
-                <input type="text" id="playlist-url" placeholder="Paste YouTube playlist URL (e.g. https://youtube.com/playlist?list=...)" class="task-input">
-                <button class="btn btn-primary" id="add-playlist-btn">🔗 Extract Playlist</button>
-                <button class="btn btn-secondary" id="manual-playlist-btn" title="Paste a list of video titles manually">📋 Bulk Paste</button>
-              </div>
-              <div class="playlist-loading" id="playlist-loading" style="display:none">
-                <div class="spinner"></div>
-                <span id="playlist-loading-text">Extracting videos from YouTube playlist...</span>
+            <!-- Playlists Tab -->
+            <div class="tab-content" id="tab-playlists">
+              <div class="card sub">
+                <div class="inp-row" style="margin-bottom:0">
+                  <input type="text" id="playlist-url" placeholder="Paste YouTube playlist URL (https://youtube.com/playlist?list=...)..." class="inp inp-grow">
+                  <button class="btn sm" id="add-playlist-btn">🔗 Extract Playlist</button>
+                  <button class="btn g sm" id="manual-playlist-btn">📋 Bulk Paste</button>
+                </div>
+                <div id="playlist-loading" style="display:none;margin-top:10px" class="mu">
+                  ⏳ <span id="playlist-loading-text">Extracting videos from YouTube playlist...</span>
+                </div>
               </div>
               <div id="playlists-container"></div>
             </div>
 
-            <!-- Tab: Materials & Research Papers -->
-            <div class="tab-content" id="tab-materials">
-              <div class="material-add">
-                <input type="text" id="material-title" placeholder="Paper / Material title..." class="task-input">
-                <input type="url" id="material-url" placeholder="arXiv / PDF / resource URL..." class="task-input">
-                <select id="material-type" class="type-select">
-                  <option value="paper">📄 Research Paper</option>
-                  <option value="scratch">🛠️ Build from Scratch</option>
-                  <option value="open-problem">🔬 Open Research Problem</option>
-                  <option value="article">📰 Article / Blog</option>
-                  <option value="book">📕 Book</option>
-                  <option value="docs">📋 Documentation</option>
-                  <option value="other">📎 Other</option>
-                </select>
-                <button class="btn btn-primary btn-sm" id="add-material-btn">+ Attach</button>
+            <!-- Materials & Research Papers Tab -->
+            <div class="tab-content" id="tab-materials" style="display:none">
+              <div class="card sub">
+                <div class="inp-row">
+                  <input type="text" id="material-title" placeholder="Paper / Resource title..." class="inp inp-grow">
+                  <input type="url" id="material-url" placeholder="https://arxiv.org/abs/..." class="inp inp-grow">
+                  <select id="material-type" class="inp" style="width:165px">
+                    <option value="paper">📄 Research Paper</option>
+                    <option value="open-problem">🔬 Open Problem</option>
+                    <option value="scratch">🛠️ From Scratch</option>
+                    <option value="article">📰 Article</option>
+                    <option value="book">📕 Book</option>
+                    <option value="docs">📋 Docs</option>
+                    <option value="other">📎 Other</option>
+                  </select>
+                  <button class="btn sm" id="add-material-btn">+ Attach</button>
+                </div>
+                <input type="text" id="material-note-input" placeholder="Key takeaway, unsolved question, or implementation note..." class="inp" style="width:100%">
               </div>
-              <input type="text" id="material-note-input" placeholder="Optional takeaway / open problem / what to implement from scratch..." class="task-input material-note-field">
-              <div class="material-filters" id="material-filters">
-                <button class="filter-btn active" data-mfilter="all">All</button>
-                <button class="filter-btn" data-mfilter="paper">📄 Papers</button>
-                <button class="filter-btn" data-mfilter="open-problem">🔬 Open Problems</button>
-                <button class="filter-btn" data-mfilter="scratch">🛠️ From Scratch</button>
-                <button class="filter-btn" data-mfilter="to-read">📋 To Read</button>
-                <button class="filter-btn" data-mfilter="completed">✅ Done</button>
+              <div class="row sub" id="material-filters" style="gap:6px">
+                <button class="chip on" data-mfilter="all">All</button>
+                <button class="chip" data-mfilter="paper">📄 Papers</button>
+                <button class="chip" data-mfilter="open-problem">🔬 Open Problems</button>
+                <button class="chip" data-mfilter="scratch">🛠️ From Scratch</button>
+                <button class="chip" data-mfilter="to-read">To read</button>
+                <button class="chip" data-mfilter="completed">Done</button>
               </div>
-              <div id="materials-container"></div>
+              <div class="grid g3" id="materials-container"></div>
             </div>
 
-            <!-- Tab: Notes -->
-            <div class="tab-content" id="tab-notes">
-              <textarea id="subject-notes" placeholder="Write formulas, intuitions, paper summaries, or experiment ideas..." class="notes-editor"></textarea>
-              <div class="notes-footer">
-                <span class="muted-hint" id="notes-char-count">0 chars</span>
-                <button class="btn btn-primary btn-sm" id="save-notes-btn">💾 Save Notes</button>
+            <!-- Notes Tab -->
+            <div class="tab-content" id="tab-notes" style="display:none">
+              <div class="card">
+                <div class="row sub">
+                  <h3>Notes · <span id="notes-subject-name"></span></h3>
+                  <span class="sp"></span>
+                  <span class="mu" id="notes-char-count">0 chars</span>
+                  <button class="btn sm" id="save-notes-btn">💾 Save</button>
+                </div>
+                <textarea id="subject-notes" class="nt" placeholder="Write formulas, intuitions, paper summaries, or build-from-scratch notes..."></textarea>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Add Subject Modal -->
+      <!-- Subject Modal -->
       <div class="modal-overlay" id="subject-modal">
         <div class="modal">
           <div class="modal-header">
-            <h2 id="subject-modal-title">➕ New Subject</h2>
+            <h2 id="subject-modal-title">New Subject</h2>
             <button class="close-btn" data-close="subject-modal">&times;</button>
           </div>
           <div class="modal-body">
             <div class="setting-group">
-              <label>Subject Name</label>
-              <input type="text" id="subject-name-input" placeholder="e.g., Machine Learning, Deep Learning, RAG">
+              <label for="subject-name-input">Subject Name</label>
+              <input type="text" id="subject-name-input" class="inp" placeholder="e.g., Machine Learning">
             </div>
             <div class="setting-group">
               <label>Accent Color</label>
               <div class="color-picker">
-                <button class="color-opt" data-color="#4CAF50" style="background:#4CAF50"></button>
-                <button class="color-opt" data-color="#2196F3" style="background:#2196F3"></button>
-                <button class="color-opt" data-color="#FF9800" style="background:#FF9800"></button>
-                <button class="color-opt" data-color="#E91E63" style="background:#E91E63"></button>
-                <button class="color-opt" data-color="#9C27B0" style="background:#9C27B0"></button>
-                <button class="color-opt" data-color="#00BCD4" style="background:#00BCD4"></button>
-                <button class="color-opt" data-color="#FF5722" style="background:#FF5722"></button>
-                <button class="color-opt" data-color="#607D8B" style="background:#607D8B"></button>
+                <button class="color-opt" data-color="#7f9c78" style="background:#7f9c78" type="button"></button>
+                <button class="color-opt" data-color="#c9674a" style="background:#c9674a" type="button"></button>
+                <button class="color-opt" data-color="#d9a441" style="background:#d9a441" type="button"></button>
+                <button class="color-opt" data-color="#d99a98" style="background:#d99a98" type="button"></button>
+                <button class="color-opt" data-color="#5d8aa8" style="background:#5d8aa8" type="button"></button>
+                <button class="color-opt" data-color="#8e7cc3" style="background:#8e7cc3" type="button"></button>
+                <button class="color-opt" data-color="#4CAF50" style="background:#4CAF50" type="button"></button>
+                <button class="color-opt" data-color="#2196F3" style="background:#2196F3" type="button"></button>
               </div>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-primary" id="save-subject-btn">Save Subject</button>
+            <button class="btn" id="save-subject-btn">Save Subject</button>
           </div>
         </div>
       </div>
 
-      <!-- Manual Bulk Playlist Modal -->
+      <!-- Bulk Playlist Modal -->
       <div class="modal-overlay" id="bulk-playlist-modal">
         <div class="modal">
           <div class="modal-header">
-            <h2>📋 Bulk Add Playlist / Topic Checklist</h2>
+            <h2>Bulk Paste Topics / Playlist</h2>
             <button class="close-btn" data-close="bulk-playlist-modal">&times;</button>
           </div>
           <div class="modal-body">
             <div class="setting-group">
-              <label>Playlist / Module Name</label>
-              <input type="text" id="bulk-pl-title" placeholder="e.g., 100 Days of Machine Learning">
+              <label for="bulk-pl-title">Playlist / Module Name</label>
+              <input type="text" id="bulk-pl-title" class="inp" placeholder="e.g., 100 Days of Machine Learning">
             </div>
             <div class="setting-group">
-              <label>Playlist URL (optional)</label>
-              <input type="url" id="bulk-pl-url" placeholder="https://youtube.com/playlist?list=...">
+              <label for="bulk-pl-url">Playlist URL (optional)</label>
+              <input type="url" id="bulk-pl-url" class="inp" placeholder="https://youtube.com/playlist?list=...">
             </div>
             <div class="setting-group">
-              <label>Topics / Video Titles (one per line, optionally "Title | URL")</label>
-              <textarea id="bulk-pl-items" rows="8" placeholder="Day 1 - What is ML?&#10;Day 2 - AI vs ML vs DL&#10;Day 3 - Types of ML | https://youtube.com/watch?v=..."></textarea>
+              <label for="bulk-pl-items">Topics (one per line, optionally "Title | URL")</label>
+              <textarea id="bulk-pl-items" class="inp" rows="7" placeholder="Day 1 - What is ML?&#10;Day 2 - AI vs ML vs DL"></textarea>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-primary" id="save-bulk-pl-btn">Add Checklist</button>
+            <button class="btn" id="save-bulk-pl-btn">Add Checklist</button>
           </div>
         </div>
       </div>
@@ -373,150 +495,217 @@
 
     <!-- ════════ SECTION 3: PROJECTS ════════ -->
     <section id="projects" class="dashboard">
-      <div class="projects-header">
-        <div>
-          <h2>🔬 Research & Build Projects</h2>
-          <p class="muted-hint">Track projects, build-from-scratch paper implementations, datasets, and findings.</p>
+      <div id="projects-list-view">
+        <div class="row sub">
+          <div>
+            <h1>Projects</h1>
+            <p class="mu">Research, experiments, and build-from-scratch workspace</p>
+          </div>
+          <span class="sp"></span>
+          <button class="btn" id="add-project-btn">+ New Project</button>
         </div>
-        <button class="btn btn-primary" id="add-project-btn">+ New Project</button>
+        <div class="grid g3" id="projects-grid"></div>
+        <div class="empty-state" id="projects-empty" style="display:none">
+          <div class="empty-icon">🧪</div>
+          <h3>No Projects Yet</h3>
+          <p class="mu">Create a project to track milestones, research papers, architecture notes, and experiments.</p>
+        </div>
       </div>
 
-      <div class="projects-grid" id="projects-grid"></div>
+      <!-- Project Detail View -->
+      <div id="project-detail-view" style="display:none">
+        <div class="row sub">
+          <button class="chip" id="back-to-projects">← All projects</button>
+          <span class="sp"></span>
+          <button class="chip" id="edit-project-btn">✏️ Edit</button>
+          <button class="chip" id="delete-project-btn">🗑️ Delete</button>
+        </div>
+        <div class="row sub">
+          <h1 id="pd-title">Project Title</h1>
+          <span class="badge" id="pd-status">Planning</span>
+          <span class="badge ac" id="pd-priority">Medium</span>
+          <span class="mu" id="pd-dates"></span>
+        </div>
+        <p class="mu" id="pd-description"></p>
+        <div class="row sub" id="pd-tags" style="gap:6px"></div>
 
-      <div class="empty-state" id="projects-empty">
-        <div class="empty-icon">🔬</div>
-        <h3>No Projects Yet</h3>
-        <p>Create a project to store architecture ideas, research papers, tasks, and experiments.</p>
+        <div class="grid g2">
+          <!-- Implementation Checklist -->
+          <div class="card">
+            <div class="row">
+              <h3>Implementation checklist</h3>
+              <span class="sp"></span>
+              <span class="mu" id="project-task-progress-text">0/0</span>
+            </div>
+            <div class="bar ok" style="margin:10px 0"><b id="project-task-progress"></b></div>
+            <div class="inp-row">
+              <input type="text" id="project-task-input" placeholder="Add implementation step..." class="inp inp-grow">
+              <button class="btn sm" id="project-task-add">+ Add</button>
+            </div>
+            <div class="task-scroll" id="project-task-list"></div>
+          </div>
+
+          <!-- Papers & Resources -->
+          <div class="card">
+            <h3>Papers & resources</h3>
+            <div class="inp-row" style="margin-top:10px">
+              <input type="text" id="project-resource-title" placeholder="Paper / Repo / Dataset..." class="inp inp-grow">
+              <select id="project-resource-type" class="inp" style="width:110px">
+                <option value="paper">📄 Paper</option>
+                <option value="repo">💻 Repo</option>
+                <option value="dataset">📊 Dataset</option>
+                <option value="docs">📋 Docs</option>
+                <option value="other">🔗 Link</option>
+              </select>
+            </div>
+            <div class="inp-row">
+              <input type="url" id="project-resource-url" placeholder="https://arxiv.org/abs/..." class="inp inp-grow">
+              <button class="btn sm" id="project-resource-add">+ Attach</button>
+            </div>
+            <div class="task-scroll" id="project-resource-list"></div>
+          </div>
+
+          <!-- Architecture & Notes -->
+          <div class="card">
+            <div class="row sub">
+              <h3>Architecture & hypothesis</h3>
+              <span class="sp"></span>
+              <button class="btn sm" id="save-project-notes">💾 Save</button>
+            </div>
+            <textarea id="project-notes" class="nt" style="min-height:190px;font-size:15px" placeholder="Document architecture decisions, hypotheses, equations, and findings..."></textarea>
+          </div>
+
+          <!-- Experiments Log -->
+          <div class="card">
+            <h3>Experiments</h3>
+            <div class="inp-row" style="margin-top:10px">
+              <input type="text" id="exp-setup" placeholder="Setup (e.g., Hybrid BM25+Dense)" class="inp inp-grow">
+              <input type="text" id="exp-result" placeholder="Result (e.g., Recall 0.81)" class="inp" style="width:140px">
+              <button class="btn sm" id="exp-add">+</button>
+            </div>
+            <div class="task-scroll">
+              <table class="tbl">
+                <thead><tr><th>#</th><th>Setup</th><th>Result</th><th></th></tr></thead>
+                <tbody id="project-experiments-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Project Add/Edit Modal -->
       <div class="modal-overlay" id="project-modal">
         <div class="modal modal-lg">
           <div class="modal-header">
-            <h2 id="project-modal-title">➕ New Project</h2>
+            <h2 id="project-modal-title">New Project</h2>
             <button class="close-btn" data-close="project-modal">&times;</button>
           </div>
           <div class="modal-body">
             <div class="setting-group">
-              <label>Project Title</label>
-              <input type="text" id="project-title-input" placeholder="e.g., Transformer & Self-RAG From Scratch">
+              <label for="project-title-input">Project Title</label>
+              <input type="text" id="project-title-input" class="inp" placeholder="e.g., Mini-RAG + Reranker">
             </div>
             <div class="setting-group">
-              <label>Description / Problem Statement</label>
-              <textarea id="project-desc-input" placeholder="What are you building or researching?" rows="3"></textarea>
+              <label for="project-desc-input">Description</label>
+              <textarea id="project-desc-input" class="inp" rows="3" placeholder="What are you building or researching?"></textarea>
             </div>
             <div class="setting-group">
-              <label>Tags (comma-separated)</label>
-              <input type="text" id="project-tags-input" placeholder="e.g., PyTorch, From-Scratch, RAG, Research">
+              <label for="project-tags-input">Tags (comma-separated)</label>
+              <input type="text" id="project-tags-input" class="inp" placeholder="PyTorch, RAG, From-Scratch">
             </div>
             <div class="form-row">
               <div class="setting-group">
-                <label>Status</label>
-                <select id="project-status-input">
-                  <option value="planning">💡 Planning</option>
-                  <option value="in-progress">🔨 In Progress</option>
-                  <option value="completed">✅ Completed</option>
-                  <option value="on-hold">⏸️ On Hold</option>
+                <label for="project-status-input">Status</label>
+                <select id="project-status-input" class="inp">
+                  <option value="planning">Planning</option>
+                  <option value="in-progress">In Progress</option>
+                  <option value="completed">Completed</option>
+                  <option value="on-hold">On Hold</option>
                 </select>
               </div>
               <div class="setting-group">
-                <label>Priority</label>
-                <select id="project-priority-input">
-                  <option value="medium">🟡 Medium</option>
-                  <option value="high">🔴 High</option>
-                  <option value="low">🟢 Low</option>
+                <label for="project-priority-input">Priority</label>
+                <select id="project-priority-input" class="inp">
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="setting-group">
-                <label>Start Date</label>
-                <input type="date" id="project-start-input">
+                <label for="project-start-input">Start Date</label>
+                <input type="date" id="project-start-input" class="inp">
               </div>
               <div class="setting-group">
-                <label>Target Date</label>
-                <input type="date" id="project-end-input">
+                <label for="project-end-input">Target Date</label>
+                <input type="date" id="project-end-input" class="inp">
               </div>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-primary" id="save-project-btn">Save Project</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Project Detail View -->
-      <div class="project-detail-view" id="project-detail-view" style="display:none">
-        <button class="btn btn-secondary btn-sm back-btn" id="back-to-projects">← Back to Projects</button>
-        <div class="project-detail-header">
-          <div class="pd-title-row">
-            <h2 id="pd-title">Project Title</h2>
-            <div class="project-detail-actions">
-              <button class="btn btn-secondary btn-sm" id="edit-project-btn">✏️ Edit</button>
-              <button class="btn btn-danger btn-sm" id="delete-project-btn">🗑️ Delete</button>
-            </div>
-          </div>
-          <div class="project-meta">
-            <span class="badge" id="pd-status">In Progress</span>
-            <span class="badge" id="pd-priority">Medium</span>
-            <span id="pd-dates" class="muted-hint"></span>
-            <div id="pd-tags" class="tag-row"></div>
-          </div>
-          <p id="pd-description" class="project-desc"></p>
-        </div>
-
-        <div class="project-detail-grid">
-          <!-- Tasks -->
-          <div class="card">
-            <h3>📋 Implementation & Research Checklist</h3>
-            <div class="task-input-row">
-              <input type="text" id="project-task-input" placeholder="Add milestone or build step..." class="task-input">
-              <button class="btn btn-primary btn-sm" id="project-task-add">+ Add</button>
-            </div>
-            <div class="task-progress">
-              <div class="progress-bar"><div class="progress-fill" id="project-task-progress"></div></div>
-              <span id="project-task-progress-text">0/0</span>
-            </div>
-            <ul class="task-list" id="project-task-list"></ul>
-          </div>
-
-          <!-- Resources & Research Papers -->
-          <div class="card">
-            <h3>📄 Research Papers & Resources</h3>
-            <div class="resource-add-col">
-              <div class="task-input-row">
-                <input type="text" id="project-resource-title" placeholder="Paper / Repo / Dataset title..." class="task-input">
-                <select id="project-resource-type" class="type-select-sm">
-                  <option value="paper">📄 Paper</option>
-                  <option value="repo">💻 Repo</option>
-                  <option value="dataset">📊 Dataset</option>
-                  <option value="docs">📋 Docs</option>
-                  <option value="other">🔗 Link</option>
-                </select>
-              </div>
-              <div class="task-input-row">
-                <input type="url" id="project-resource-url" placeholder="https://arxiv.org/abs/..." class="task-input">
-                <button class="btn btn-primary btn-sm" id="project-resource-add">+ Attach</button>
-              </div>
-            </div>
-            <ul class="resource-list" id="project-resource-list"></ul>
-          </div>
-
-          <!-- Architecture, Experiments & Notes -->
-          <div class="card card-full">
-            <h3>📝 Architecture, Hypothesis & Experiment Notes</h3>
-            <textarea id="project-notes" placeholder="Document architecture decisions, paper equations, benchmark metrics, bugs, and future experiments..." class="notes-editor"></textarea>
-            <div class="notes-footer">
-              <span class="muted-hint">Saved locally in browser cache</span>
-              <button class="btn btn-primary btn-sm" id="save-project-notes">💾 Save Notes</button>
-            </div>
+            <button class="btn" id="save-project-btn">Save Project</button>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Toast Notification -->
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bn" id="mobile-nav" aria-label="Mobile navigation">
+    <button class="on" data-section="planner">🗓<br><small>Planner</small></button>
+    <button data-section="study">📚<br><small>Study</small></button>
+    <button data-section="projects">🧪<br><small>Projects</small></button>
+  </nav>
+
+  <!-- ═══════════ SETTINGS MODAL ═══════════ -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Settings & Local Cache</h2>
+        <button class="close-btn" data-close="settings-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label for="yt-api-key">YouTube Data API v3 Key (optional)</label>
+          <input type="text" id="yt-api-key" class="inp" placeholder="AIzaSy...">
+          <small class="mu">Optional: Leave empty to use built-in keyless extraction.</small>
+        </div>
+        <div class="setting-group">
+          <label for="default-preset">Default Pomodoro Preset</label>
+          <select id="default-preset" class="inp">
+            <option value="25/5">Classic (25 / 5 min)</option>
+            <option value="40/10">Extended Flow (40 / 10 min)</option>
+            <option value="60/20">Deep Work (60 / 20 min)</option>
+          </select>
+        </div>
+        <div class="setting-group">
+          <label style="display:flex;align-items:center;gap:8px;color:var(--tx);cursor:pointer">
+            <input type="checkbox" id="auto-start-break" style="accent-color:var(--ac)">
+            Auto-start break / next focus block
+          </label>
+        </div>
+        <div class="setting-group">
+          <label>Browser Cache Usage (localStorage)</label>
+          <div class="bar"><b id="storage-fill"></b></div>
+          <small class="mu" id="storage-text">Calculating...</small>
+        </div>
+        <div class="setting-group">
+          <label>Backup & Starter Pack</label>
+          <div class="row" style="gap:8px">
+            <button class="btn g sm" id="load-sample-btn" type="button">🚀 Load ML/DL/RAG Sample</button>
+            <button class="btn dg sm" id="clear-all-btn" type="button">🗑️ Clear Cache</button>
+          </div>
+        </div>
+        <p class="mu">Shortcuts: Space start/pause · S skip · R reset · 1 2 3 switch tab · / search · Ctrl+E export</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="save-settings">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
