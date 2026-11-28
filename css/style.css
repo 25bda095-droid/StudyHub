@@ -537,6 +537,37 @@ main.main-wrap {
   text-overflow: ellipsis;
 }
 
+.yt-ambient-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px dashed var(--bd);
+  flex-wrap: wrap;
+}
+.yt-ambient-row .inp { padding: 7px 11px; font-size: 13px; }
+
+.yt-player-wrap {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  padding: 8px;
+  flex-wrap: wrap;
+}
+.yt-frame-box {
+  width: 210px;
+  height: 118px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #000;
+  flex-shrink: 0;
+}
+.yt-frame-box iframe { width: 100%; height: 100%; border: 0; display: block; }
+.yt-controls-col { flex: 1; min-width: 165px; display: flex; flex-direction: column; gap: 8px; }
+
 .master-volume {
   display: flex;
   align-items: center;

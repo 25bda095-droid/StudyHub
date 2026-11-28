@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>StudyHub</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Nunito:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261128d">
+  <link rel="stylesheet" href="css/style.css?v=20261128f">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23c9674a'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>学</text></svg>">
 </head>
 <body>
@@ -274,6 +274,27 @@
               <span class="mu" id="custom-time-dur" style="font-variant-numeric:tabular-nums">00:00</span>
               <span class="mu">Vol</span>
               <input type="range" id="custom-volume" min="0" max="100" value="80" style="width:76px" aria-label="Custom music volume">
+            </div>
+            <div class="yt-ambient-row">
+              <input type="text" id="yt-ambient-url" class="inp inp-grow" placeholder="Paste YouTube song, rain, lo-fi, or playlist URL...">
+              <button class="btn g sm" id="yt-ambient-load" type="button">▶ Load YouTube</button>
+            </div>
+            <div class="yt-player-wrap" id="yt-player-wrap" style="display:none">
+              <div class="yt-frame-box"><div id="yt-ambient-frame"></div></div>
+              <div class="yt-controls-col">
+                <div class="row" style="gap:6px">
+                  <button class="chip" id="yt-play-toggle" type="button">⏸ Pause</button>
+                  <button class="chip on" id="yt-loop-toggle" type="button">🔁 Loop</button>
+                  <span class="sp"></span>
+                  <button class="del-x" id="yt-clear-btn" type="button" title="Close YouTube player">✕</button>
+                </div>
+                <div class="row" style="gap:8px">
+                  <span class="mu">YT Vol</span>
+                  <input type="range" id="yt-volume" min="0" max="100" value="75" style="flex:1" aria-label="YouTube audio volume">
+                  <span class="mu" id="yt-volume-val" style="min-width:34px;text-align:right">75%</span>
+                </div>
+                <span class="mu" id="yt-status-text" style="font-size:11.5px">Mixes live with ambient sounds</span>
+              </div>
             </div>
           </div>
 
@@ -745,7 +766,7 @@
   <script src="js/seed.js?v=20261128c"></script>
   <script src="js/app.js?v=20261128c"></script>
   <script src="js/pomodoro.js?v=20261128c"></script>
-  <script src="js/ambient.js?v=20261128e"></script>
+  <script src="js/ambient.js?v=20261128f"></script>
   <script src="js/planner.js?v=20261128c"></script>
   <script src="js/study.js?v=20261128c"></script>
   <script src="js/projects.js?v=20261128c"></script>
