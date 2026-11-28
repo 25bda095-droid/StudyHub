@@ -425,6 +425,81 @@ main.main-wrap {
 .dots i { width: 11px; height: 11px; border-radius: 9px; border: 2px solid var(--ac2); display: inline-block; }
 .dots i.f { background: var(--ac); border-color: var(--ac); }
 
+.wake-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  color: var(--ok);
+}
+
+.phone-focus-exit {
+  display: none;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: 12px;
+  z-index: 30;
+  border: 1px solid var(--bd);
+  background: color-mix(in srgb, var(--sf) 90%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--tx);
+  border-radius: 99px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--sh);
+}
+
+.hero:fullscreen,
+.hero.phone-focus-mode {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  z-index: 250;
+  border-radius: 0;
+  border: 0;
+  margin: 0;
+  padding: 14px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero:fullscreen .phone-focus-exit,
+.hero.phone-focus-mode .phone-focus-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero:fullscreen #scene,
+.hero.phone-focus-mode #scene {
+  position: relative;
+  width: min(560px, 100%);
+  height: clamp(185px, 31dvh, 260px);
+  border-radius: 20px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hero:fullscreen .panel,
+.hero.phone-focus-mode .panel {
+  margin: -24px auto 0;
+  width: min(390px, calc(100% - 12px));
+  max-width: none;
+}
+
 /* ── Checklists ── */
 .task-scroll { max-height: 290px; overflow-y: auto; }
 .chk { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--bd); }

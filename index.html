@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>StudyHub</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Nunito:wght@400;600;800&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261128f">
+  <link rel="stylesheet" href="css/style.css?v=20261128g">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23c9674a'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>学</text></svg>">
 </head>
 <body>
@@ -48,7 +48,8 @@
       </div>
 
       <!-- Signature Pomodoro Hero with Animated Boy Scene -->
-      <div class="hero">
+      <div class="hero" id="pomo-hero">
+        <button class="phone-focus-exit" id="phone-focus-exit" type="button" aria-label="Exit fullscreen focus">✕ Exit Focus</button>
         <div id="scene" class="focus" role="img" aria-label="A student with headphones: studying at his desk in focus mode, resting on his bed in break mode">
           <!-- Focus Room SVG -->
           <svg class="sc fs" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -218,6 +219,7 @@
           <div class="mu">
             Today: <strong id="session-count">0</strong> sessions (<strong id="today-minutes">0</strong>m) · Total: <strong id="total-sessions">0</strong>
           </div>
+          <div class="wake-badge" id="wake-lock-status" style="display:none">🔆 Screen stays awake</div>
         </div>
       </div>
 
@@ -762,13 +764,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="js/storage.js?v=20261128c"></script>
-  <script src="js/seed.js?v=20261128c"></script>
-  <script src="js/app.js?v=20261128c"></script>
-  <script src="js/pomodoro.js?v=20261128c"></script>
-  <script src="js/ambient.js?v=20261128f"></script>
-  <script src="js/planner.js?v=20261128c"></script>
-  <script src="js/study.js?v=20261128c"></script>
-  <script src="js/projects.js?v=20261128c"></script>
+  <script src="js/storage.js?v=20261128g"></script>
+  <script src="js/seed.js?v=20261128g"></script>
+  <script src="js/app.js?v=20261128g"></script>
+  <script src="js/pomodoro.js?v=20261128g"></script>
+  <script src="js/ambient.js?v=20261128g"></script>
+  <script src="js/planner.js?v=20261128g"></script>
+  <script src="js/study.js?v=20261128g"></script>
+  <script src="js/projects.js?v=20261128g"></script>
 </body>
 </html>

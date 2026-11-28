@@ -20,6 +20,70 @@ const Pomodoro = (() => {
   let endTime = 0;
   let remainingSeconds = 25 * 60;
   let isCompleting = false;
+  let wakeSentinel = null;
+
+  function isPhoneDevice() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const mobileUA = /Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    return (mobileUA && window.innerWidth <= 900) || (coarse && touch && window.innerWidth <= 760);
+  }
+
+  async function acquireWakeLock() {
+    if (!isPhoneDevice() || !('wakeLock' in navigator) || wakeSentinel) return;
+    try {
+      wakeSentinel = await navigator.wakeLock.request('screen');
+      wakeSentinel.addEventListener('release', () => {
+        wakeSentinel = null;
+        updateWakeBadge();
+      });
+      updateWakeBadge();
+    } catch (e) {
+      console.warn('Wake Lock unavailable:', e);
+    }
+  }
+
+  async function releaseWakeLock() {
+    if (!wakeSentinel) return;
+    try { await wakeSentinel.release(); } catch {}
+    wakeSentinel = null;
+    updateWakeBadge();
+  }
+
+  function updateWakeBadge() {
+    const el = document.getElementById('wake-lock-status');
+    if (el) el.style.display = (wakeSentinel && isRunning) ? 'inline-flex' : 'none';
+  }
+
+  function enterPhoneFocusMode() {
+    if (!isPhoneDevice()) return;
+    const hero = document.getElementById('pomo-hero');
+    if (!hero) return;
+    hero.classList.add('phone-focus-mode');
+    if (!document.fullscreenElement) {
+      const req = hero.requestFullscreen || hero.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        try {
+          const p = req.call(hero, { navigationUI: 'hide' });
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {}
+      }
+    }
+  }
+
+  function exitPhoneFocusMode() {
+    const hero = document.getElementById('pomo-hero');
+    if (hero) hero.classList.remove('phone-focus-mode');
+    if (document.fullscreenElement) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exitFn === 'function') {
+        try {
+          const p = exitFn.call(document);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {}
+      }
+    }
+  }
 
   function init() {
     const settings = Storage.get('settings');
@@ -102,12 +166,25 @@ const Pomodoro = (() => {
       App.toast(`Custom timer set: ${f}m focus / ${b}m break`, 'success');
     });
 
-    document.getElementById('timer-start').addEventListener('click', toggleTimer);
+    document.getElementById('timer-start').addEventListener('click', () => toggleTimer(true));
     document.getElementById('timer-reset').addEventListener('click', resetTimer);
     document.getElementById('timer-skip').addEventListener('click', skipPhase);
 
+    const exitFocusBtn = document.getElementById('phone-focus-exit');
+    if (exitFocusBtn) exitFocusBtn.addEventListener('click', exitPhoneFocusMode);
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        const hero = document.getElementById('pomo-hero');
+        if (hero) hero.classList.remove('phone-focus-mode');
+      }
+    });
+
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && isRunning) syncFromDeadline();
+      if (!document.hidden && isRunning) {
+        syncFromDeadline();
+        acquireWakeLock();
+      }
     });
 
     const ring = document.getElementById('timer-progress');
@@ -174,11 +251,11 @@ const Pomodoro = (() => {
     Storage.set('pomodoro', data);
   }
 
-  function toggleTimer() {
-    isRunning ? pauseTimer() : startTimer();
+  function toggleTimer(fromUserGesture = false) {
+    isRunning ? pauseTimer() : startTimer(fromUserGesture);
   }
 
-  function startTimer() {
+  function startTimer(fromUserGesture = false) {
     if (isRunning) return;
     isCompleting = false;
     isRunning = true;
@@ -186,6 +263,8 @@ const Pomodoro = (() => {
     persistTimerState();
     startInterval();
     updateDisplay();
+    if (fromUserGesture) enterPhoneFocusMode();
+    acquireWakeLock();
   }
 
   function startInterval() {
@@ -200,6 +279,8 @@ const Pomodoro = (() => {
     clearInterval(tickTimer);
     endTime = 0;
     persistTimerState();
+    exitPhoneFocusMode();
+    releaseWakeLock();
     updateDisplay();
   }
 
@@ -211,6 +292,8 @@ const Pomodoro = (() => {
     endTime = 0;
     remainingSeconds = focusMinutes * 60;
     persistTimerState();
+    exitPhoneFocusMode();
+    releaseWakeLock();
     document.title = 'StudyHub';
     updateDisplay();
   }
@@ -222,7 +305,7 @@ const Pomodoro = (() => {
     endTime = 0;
     isBreak = !isBreak;
     remainingSeconds = (isBreak ? breakMinutes : focusMinutes) * 60;
-    startTimer();
+    startTimer(false);
   }
 
   function syncFromDeadline() {
@@ -379,5 +462,5 @@ const Pomodoro = (() => {
     }
   }
 
-  return { init, toggleTimer, resetTimer, skipPhase };
+  return { init, toggleTimer, resetTimer, skipPhase, isPhoneDevice };
 })();
