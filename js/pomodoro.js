@@ -21,30 +21,51 @@ const Pomodoro = (() => {
   let remainingSeconds = 25 * 60;
   let isCompleting = false;
   let wakeSentinel = null;
+  let wakeState = 'idle'; // 'idle' | 'active' | 'blocked'
 
   function isPhoneDevice() {
+    const ua = navigator.userAgent || '';
+    const mobileUA = /Android.*Mobile|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    const mobileUA = /Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
-    return (mobileUA && window.innerWidth <= 900) || (coarse && touch && window.innerWidth <= 760);
+    return mobileUA || (coarse && touch && Math.min(window.innerWidth, window.innerHeight) <= 600);
   }
 
   async function acquireWakeLock() {
-    if (!isPhoneDevice() || !('wakeLock' in navigator) || wakeSentinel) return;
+    if (!isPhoneDevice()) return;
+    if (!('wakeLock' in navigator)) {
+      wakeState = 'blocked';
+      updateWakeBadge();
+      return;
+    }
+    if (wakeSentinel) {
+      wakeState = 'active';
+      updateWakeBadge();
+      return;
+    }
     try {
       wakeSentinel = await navigator.wakeLock.request('screen');
+      wakeState = 'active';
       wakeSentinel.addEventListener('release', () => {
         wakeSentinel = null;
+        if (isRunning && document.hidden) wakeState = 'idle';
+        else if (!isRunning) wakeState = 'idle';
         updateWakeBadge();
       });
       updateWakeBadge();
     } catch (e) {
       console.warn('Wake Lock unavailable:', e);
+      wakeState = 'blocked';
+      updateWakeBadge();
     }
   }
 
   async function releaseWakeLock() {
-    if (!wakeSentinel) return;
+    wakeState = 'idle';
+    if (!wakeSentinel) {
+      updateWakeBadge();
+      return;
+    }
     try { await wakeSentinel.release(); } catch {}
     wakeSentinel = null;
     updateWakeBadge();
@@ -52,21 +73,52 @@ const Pomodoro = (() => {
 
   function updateWakeBadge() {
     const el = document.getElementById('wake-lock-status');
-    if (el) el.style.display = (wakeSentinel && isRunning) ? 'inline-flex' : 'none';
+    if (!el) return;
+    if (!isRunning || !isPhoneDevice() || wakeState === 'idle') {
+      el.style.display = 'none';
+      el.classList.remove('warn');
+      return;
+    }
+    el.style.display = 'inline-flex';
+    if (wakeState === 'active') {
+      el.classList.remove('warn');
+      el.textContent = '🔆 Screen kept awake';
+    } else {
+      el.classList.add('warn');
+      el.textContent = '⚠️ Wake Lock blocked (check battery saver)';
+    }
   }
 
   function enterPhoneFocusMode() {
     if (!isPhoneDevice()) return;
     const hero = document.getElementById('pomo-hero');
     if (!hero) return;
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
     hero.classList.add('phone-focus-mode');
+    document.body.classList.add('phone-focus-locked');
+
     if (!document.fullscreenElement) {
-      const req = hero.requestFullscreen || hero.webkitRequestFullscreen;
+      const target = document.documentElement;
+      const req = target.requestFullscreen || target.webkitRequestFullscreen;
       if (typeof req === 'function') {
         try {
-          const p = req.call(hero, { navigationUI: 'hide' });
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch {}
+          const p = req.call(target, { navigationUI: 'hide' });
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              try {
+                const p2 = req.call(target);
+                if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+              } catch {}
+            });
+          }
+        } catch {
+          try {
+            const p2 = req.call(target);
+            if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+          } catch {}
+        }
       }
     }
   }
@@ -74,6 +126,7 @@ const Pomodoro = (() => {
   function exitPhoneFocusMode() {
     const hero = document.getElementById('pomo-hero');
     if (hero) hero.classList.remove('phone-focus-mode');
+    document.body.classList.remove('phone-focus-locked');
     if (document.fullscreenElement) {
       const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
       if (typeof exitFn === 'function') {
@@ -172,11 +225,14 @@ const Pomodoro = (() => {
 
     const exitFocusBtn = document.getElementById('phone-focus-exit');
     if (exitFocusBtn) exitFocusBtn.addEventListener('click', exitPhoneFocusMode);
+    const enterFocusBtn = document.getElementById('phone-focus-enter');
+    if (enterFocusBtn) enterFocusBtn.addEventListener('click', enterPhoneFocusMode);
 
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement) {
         const hero = document.getElementById('pomo-hero');
         if (hero) hero.classList.remove('phone-focus-mode');
+        document.body.classList.remove('phone-focus-locked');
       }
     });
 
@@ -257,14 +313,15 @@ const Pomodoro = (() => {
 
   function startTimer(fromUserGesture = false) {
     if (isRunning) return;
+    if (fromUserGesture) enterPhoneFocusMode();
+    acquireWakeLock();
     isCompleting = false;
     isRunning = true;
     endTime = Date.now() + remainingSeconds * 1000;
     persistTimerState();
     startInterval();
     updateDisplay();
-    if (fromUserGesture) enterPhoneFocusMode();
-    acquireWakeLock();
+    updateWakeBadge();
   }
 
   function startInterval() {
@@ -305,7 +362,7 @@ const Pomodoro = (() => {
     endTime = 0;
     isBreak = !isBreak;
     remainingSeconds = (isBreak ? breakMinutes : focusMinutes) * 60;
-    startTimer(false);
+    startTimer(true);
   }
 
   function syncFromDeadline() {
