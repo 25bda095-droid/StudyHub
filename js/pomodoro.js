@@ -534,24 +534,25 @@ const Pomodoro = (() => {
   }
 
   async function openPiP() {
-    // Tier 1: Document Picture-in-Picture (Chrome / Edge 116+ always-on-top resizable window)
+    // Primary: Native Video Picture-in-Picture (pins across all desktops/workspaces 1->2->3 like YouTube)
+    try {
+      await openCanvasVideoPiP();
+      return;
+    } catch (e) {
+      console.warn('Video PiP failed, trying Document PiP:', e);
+    }
+
+    // Fallback: Document Picture-in-Picture
     if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function') {
       try {
         const win = await window.documentPictureInPicture.requestWindow({ width: 320, height: 270 });
         mountPiPWindow(win);
         return;
       } catch (e) {
-        console.warn('Document PiP unavailable, trying Video PiP:', e);
+        console.warn('Document PiP unavailable:', e);
       }
     }
-
-    // Tier 2: Visible Canvas-Video Stream for Firefox native PiP (hover toggle / Ctrl+Shift+]) & Safari Video PiP
-    try {
-      await openCanvasVideoPiP();
-    } catch (e) {
-      console.warn('Canvas Video PiP failed:', e);
-      App.toast('Could not start Picture-in-Picture video stream.', 'error');
-    }
+    App.toast('Picture-in-Picture is not supported in this browser.', 'error');
   }
 
   async function closePiP() {
@@ -571,7 +572,7 @@ const Pomodoro = (() => {
     const doc = win.document;
     const theme = document.documentElement.getAttribute('data-theme') || 'light';
     doc.documentElement.setAttribute('data-theme', theme);
-    doc.title = 'StudyHub Mini Timer';
+    doc.title = 'Picture-in-Picture';
 
     doc.head.innerHTML = `
       <meta charset="utf-8">
@@ -650,6 +651,7 @@ const Pomodoro = (() => {
     if (!pipVideo.dataset.bound) {
       pipVideo.dataset.bound = '1';
       pipVideo.addEventListener('leavepictureinpicture', () => {
+        cleanupCanvasVideoPiP();
         updatePiPButton();
       });
       pipVideo.addEventListener('play', () => {
@@ -691,16 +693,24 @@ const Pomodoro = (() => {
     clearInterval(pipDrawTimer);
     pipDrawTimer = setInterval(drawCanvasFrame, 500);
 
-    // If browser supports JS-triggered Video PiP (Chrome/Safari/Edge), launch immediately
+    // If browser supports JS-triggered Video PiP (Chrome/Safari/Edge), launch OS-pinned PiP immediately
+    let nativeAutoPopped = false;
     if (document.pictureInPictureEnabled && typeof pipVideo.requestPictureInPicture === 'function') {
-      try { await pipVideo.requestPictureInPicture(); } catch {}
+      try {
+        await pipVideo.requestPictureInPicture();
+        nativeAutoPopped = Boolean(document.pictureInPictureElement);
+      } catch {}
     }
+
+    // Keep card hidden when Chrome/Edge auto-popped into native OS PiP; keep visible for Firefox hover/Ctrl+Shift+]
+    if (card) card.style.display = nativeAutoPopped ? 'none' : 'flex';
 
     if ('mediaSession' in navigator) {
       try {
         navigator.mediaSession.setActionHandler('play', () => startTimer(false));
         navigator.mediaSession.setActionHandler('pause', () => pauseTimer());
         navigator.mediaSession.setActionHandler('nexttrack', () => skipPhase());
+        navigator.mediaSession.setActionHandler('previoustrack', () => resetTimer());
       } catch {}
     }
     updatePiPButton();
@@ -795,7 +805,19 @@ const Pomodoro = (() => {
   }
 
   function renderPiP() {
-    if (pipVideoActive) drawCanvasFrame();
+    if (pipVideoActive) {
+      drawCanvasFrame();
+      if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
+        try {
+          const task = document.getElementById('pomo-task-input')?.value?.trim() || 'StudyHub Pomodoro';
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `${isBreak ? 'BREAK' : 'FOCUS'} · ${task}`,
+            artist: 'StudyHub',
+          });
+          navigator.mediaSession.playbackState = isRunning ? 'playing' : 'paused';
+        } catch {}
+      }
+    }
     if (!pipWin || pipWin.closed) return;
 
     const doc = pipWin.document;
