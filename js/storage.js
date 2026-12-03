@@ -72,7 +72,7 @@ const Storage = (() => {
       saveListeners.forEach(fn => fn(ts));
     } catch (e) {
       console.error('Storage full or error:', e);
-      if (window.App) App.toast('Browser cache nearly full! Export a JSON backup.', 'error');
+      if (typeof App !== 'undefined') App.toast('Browser cache nearly full! Export a JSON backup.', 'error');
     }
   }
 

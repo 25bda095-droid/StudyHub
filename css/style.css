@@ -444,6 +444,8 @@ main.main-wrap {
 
 .phone-only-btn { display: none; }
 html[data-device="phone"] .phone-only-btn { display: inline-flex; }
+html[data-device="phone"] .desktop-only-btn { display: none; }
+.btn.g.pip-on { background: var(--ac); color: #fff; border-color: var(--ac); }
 body.phone-focus-locked { overflow: hidden; }
 
 .phone-focus-exit {

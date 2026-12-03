@@ -22,6 +22,10 @@ const Pomodoro = (() => {
   let isCompleting = false;
   let wakeSentinel = null;
   let wakeState = 'idle'; // 'idle' | 'active' | 'blocked'
+  let pipWin = null;
+  let pipCanvas = null;
+  let pipVideo = null;
+  let pipVideoActive = false;
 
   function isPhoneDevice() {
     const ua = navigator.userAgent || '';
@@ -150,6 +154,7 @@ const Pomodoro = (() => {
         const d = Storage.get('pomodoro');
         d.currentTask = taskInput.value;
         Storage.set('pomodoro', d);
+        renderPiP();
       });
     }
 
@@ -222,6 +227,8 @@ const Pomodoro = (() => {
     document.getElementById('timer-start').addEventListener('click', () => toggleTimer(true));
     document.getElementById('timer-reset').addEventListener('click', resetTimer);
     document.getElementById('timer-skip').addEventListener('click', skipPhase);
+    const pipBtn = document.getElementById('timer-pip');
+    if (pipBtn) pipBtn.addEventListener('click', togglePiP);
 
     const exitFocusBtn = document.getElementById('phone-focus-exit');
     if (exitFocusBtn) exitFocusBtn.addEventListener('click', exitPhoneFocusMode);
@@ -460,6 +467,7 @@ const Pomodoro = (() => {
     }
 
     document.title = isRunning ? `${minStr}:${secStr} · StudyHub` : 'StudyHub';
+    renderPiP();
   }
 
   function incrementSession(minutesEarned) {
@@ -477,7 +485,7 @@ const Pomodoro = (() => {
     data.history[today] = (data.history[today] || 0) + 1;
     Storage.set('pomodoro', data);
     updateSessionDisplay();
-    if (window.Planner && Planner.renderHeatmap) Planner.renderHeatmap();
+    if (typeof Planner !== 'undefined' && Planner.renderHeatmap) Planner.renderHeatmap();
   }
 
   function updateSessionDisplay() {
@@ -496,6 +504,291 @@ const Pomodoro = (() => {
       const filled = todaySess > 0 && todaySess % 4 === 0 ? 4 : todaySess % 4;
       dotsEl.innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < filled ? 'f' : ''}"></i>`).join('');
     }
+    renderPiP();
+  }
+
+  // ════════ OUT-OF-TAB FLOATING MINI VIEW (PiP) ════════
+  async function togglePiP() {
+    if (isPiPOpen()) {
+      await closePiP();
+      return;
+    }
+    await openPiP();
+  }
+
+  function isPiPOpen() {
+    return Boolean((pipWin && !pipWin.closed) || pipVideoActive || document.pictureInPictureElement);
+  }
+
+  function updatePiPButton() {
+    const btn = document.getElementById('timer-pip');
+    if (!btn) return;
+    const open = isPiPOpen();
+    btn.classList.toggle('pip-on', open);
+    btn.textContent = open ? '✕ Close Mini' : '⧉ Mini View';
+  }
+
+  async function openPiP() {
+    // Tier 1: Document Picture-in-Picture (Chrome / Edge 116+ always-on-top resizable window)
+    if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function') {
+      try {
+        const win = await window.documentPictureInPicture.requestWindow({ width: 320, height: 270 });
+        mountPiPWindow(win);
+        return;
+      } catch (e) {
+        console.warn('Document PiP unavailable, trying fallback:', e);
+      }
+    }
+
+    // Tier 2: Canvas -> Video Picture-in-Picture (Safari / older Chromium)
+    if (document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture) {
+      try {
+        await openCanvasVideoPiP();
+        return;
+      } catch (e) {
+        console.warn('Video PiP unavailable, trying detached popup:', e);
+      }
+    }
+
+    // Tier 3: Detached resizable mini-window (Firefox & universal fallback)
+    const popup = window.open('', 'StudyHubMiniTimer', 'popup=yes,width=330,height=280,resizable=yes');
+    if (popup) {
+      mountPiPWindow(popup);
+    } else {
+      App.toast('Allow pop-ups for StudyHub to open the floating timer.', 'error');
+    }
+  }
+
+  async function closePiP() {
+    if (pipWin && !pipWin.closed) {
+      try { pipWin.close(); } catch {}
+    }
+    pipWin = null;
+    if (document.pictureInPictureElement) {
+      try { await document.exitPictureInPicture(); } catch {}
+    }
+    cleanupCanvasVideoPiP();
+    updatePiPButton();
+  }
+
+  function mountPiPWindow(win) {
+    pipWin = win;
+    const doc = win.document;
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    doc.documentElement.setAttribute('data-theme', theme);
+    doc.title = 'StudyHub Mini Timer';
+
+    doc.head.innerHTML = `
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>
+        :root{--bg:#faf5ec;--sf:#fffaf2;--s2:#f3eadb;--bd:#e6d9c4;--tx:#3a2a24;--mu:#8a766a;--ac:#c9674a;--ok:#7f9c78}
+        [data-theme="dark"]{--bg:#241c18;--sf:#2e2420;--s2:#3a2e28;--bd:#4a3b33;--tx:#f2e6d6;--mu:#b5a08f;--ac:#e08a6c;--ok:#8fae87}
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+        .wrap{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(8px,3vh,16px);gap:clamp(6px,2vh,10px);text-align:center}
+        .pill{padding:3px 12px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--ac);color:#fff}
+        .pill.brk{background:var(--ok)}
+        .time{font-family:Georgia,serif;font-weight:700;font-size:clamp(28px,18vw,52px);line-height:1;font-variant-numeric:tabular-nums}
+        .task{font-size:12.5px;color:var(--mu);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+        .bar{width:min(240px,90%);height:6px;background:var(--s2);border-radius:9px;overflow:hidden}
+        .bar b{display:block;height:100%;background:var(--ac);border-radius:9px;transition:width .4s linear}
+        .bar.brk b{background:var(--ok)}
+        .ctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+        .btn{border:0;background:var(--ac);color:#fff;padding:6px 13px;border-radius:99px;font-weight:700;font-size:12.5px;cursor:pointer}
+        .btn.g{background:var(--s2);color:var(--tx);border:1px solid var(--bd)}
+        .meta{font-size:11.5px;color:var(--mu);display:flex;align-items:center;gap:8px}
+        .dots{display:inline-flex;gap:4px}
+        .dots i{width:8px;height:8px;border-radius:9px;border:1.5px solid var(--ac);display:inline-block}
+        .dots i.f{background:var(--ac)}
+        @media (max-height:205px){.meta,.task{display:none}}
+        @media (max-height:150px){.bar{display:none}}
+      </style>
+    `;
+
+    doc.body.innerHTML = `
+      <div class="wrap">
+        <span class="pill" id="p-pill">FOCUS</span>
+        <div class="time" id="p-time">25:00</div>
+        <div class="bar" id="p-bar"><b id="p-fill"></b></div>
+        <div class="task" id="p-task"></div>
+        <div class="ctl">
+          <button class="btn" id="p-start" type="button">Start</button>
+          <button class="btn g" id="p-skip" type="button">Skip</button>
+          <button class="btn g" id="p-reset" type="button">Reset</button>
+        </div>
+        <div class="meta">
+          <span class="dots" id="p-dots"></span>
+          <span id="p-sess">Today: 0</span>
+        </div>
+      </div>
+    `;
+
+    doc.getElementById('p-start').addEventListener('click', () => toggleTimer(false));
+    doc.getElementById('p-skip').addEventListener('click', skipPhase);
+    doc.getElementById('p-reset').addEventListener('click', resetTimer);
+
+    const onClose = () => {
+      pipWin = null;
+      updatePiPButton();
+    };
+    win.addEventListener('pagehide', onClose);
+    win.addEventListener('beforeunload', onClose);
+
+    updatePiPButton();
+    renderPiP();
+  }
+
+  async function openCanvasVideoPiP() {
+    if (!pipCanvas) {
+      pipCanvas = document.createElement('canvas');
+      pipCanvas.width = 480;
+      pipCanvas.height = 270;
+    }
+    if (!pipVideo) {
+      pipVideo = document.createElement('video');
+      pipVideo.muted = true;
+      pipVideo.playsInline = true;
+      pipVideo.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+      document.body.appendChild(pipVideo);
+      pipVideo.addEventListener('leavepictureinpicture', () => {
+        cleanupCanvasVideoPiP();
+        updatePiPButton();
+      });
+    }
+
+    drawCanvasFrame();
+    const stream = pipCanvas.captureStream(2);
+    pipVideo.srcObject = stream;
+    await pipVideo.play();
+    await pipVideo.requestPictureInPicture();
+    pipVideoActive = true;
+
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler('play', () => startTimer(false));
+        navigator.mediaSession.setActionHandler('pause', () => pauseTimer());
+        navigator.mediaSession.setActionHandler('nexttrack', () => skipPhase());
+      } catch {}
+    }
+    updatePiPButton();
+    renderPiP();
+  }
+
+  function cleanupCanvasVideoPiP() {
+    pipVideoActive = false;
+    if (pipVideo) {
+      try {
+        if (pipVideo.srcObject) {
+          pipVideo.srcObject.getTracks().forEach(t => t.stop());
+          pipVideo.srcObject = null;
+        }
+        pipVideo.pause();
+      } catch {}
+    }
+  }
+
+  function drawCanvasFrame() {
+    if (!pipCanvas) return;
+    const ctx = pipCanvas.getContext('2d');
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const bg = isDark ? '#241c18' : '#faf5ec';
+    const sf = isDark ? '#2e2420' : '#fffaf2';
+    const tx = isDark ? '#f2e6d6' : '#3a2a24';
+    const mu = isDark ? '#b5a08f' : '#8a766a';
+    const ac = isBreak ? (isDark ? '#8fae87' : '#7f9c78') : (isDark ? '#e08a6c' : '#c9674a');
+
+    const w = pipCanvas.width;
+    const h = pipCanvas.height;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = sf;
+    ctx.fillRect(20, 20, w - 40, h - 40);
+
+    const totalSec = (isBreak ? breakMinutes : focusMinutes) * 60;
+    const pct = totalSec > 0 ? Math.max(0, Math.min(1, 1 - remainingSeconds / totalSec)) : 0;
+
+    // Progress bar
+    ctx.fillStyle = isDark ? '#3a2e28' : '#f3eadb';
+    ctx.fillRect(48, h - 52, w - 96, 10);
+    ctx.fillStyle = ac;
+    ctx.fillRect(48, h - 52, (w - 96) * pct, 10);
+
+    // Phase label
+    ctx.fillStyle = ac;
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isBreak ? 'BREAK' : 'FOCUS', w / 2, 66);
+
+    // Countdown
+    const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+    const secs = String(remainingSeconds % 60).padStart(2, '0');
+    ctx.fillStyle = tx;
+    ctx.font = 'bold 82px Georgia, serif';
+    ctx.fillText(`${mins}:${secs}`, w / 2, 154);
+
+    // Task
+    const task = document.getElementById('pomo-task-input')?.value?.trim() || (isBreak ? 'Take a breather' : 'Stay focused');
+    ctx.fillStyle = mu;
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.fillText(task.slice(0, 36), w / 2, 196);
+  }
+
+  function syncPiPTheme() {
+    if (pipWin && !pipWin.closed) {
+      const theme = document.documentElement.getAttribute('data-theme') || 'light';
+      pipWin.document.documentElement.setAttribute('data-theme', theme);
+    }
+    if (pipVideoActive) drawCanvasFrame();
+  }
+
+  function renderPiP() {
+    if (pipVideoActive) drawCanvasFrame();
+    if (!pipWin || pipWin.closed) return;
+
+    const doc = pipWin.document;
+    const totalSec = (isBreak ? breakMinutes : focusMinutes) * 60;
+    const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+    const secs = String(remainingSeconds % 60).padStart(2, '0');
+    const pct = totalSec > 0 ? Math.max(0, Math.min(100, ((totalSec - remainingSeconds) / totalSec) * 100)) : 0;
+
+    const pill = doc.getElementById('p-pill');
+    const time = doc.getElementById('p-time');
+    const bar = doc.getElementById('p-bar');
+    const fill = doc.getElementById('p-fill');
+    const taskEl = doc.getElementById('p-task');
+    const startBtn = doc.getElementById('p-start');
+    const dotsEl = doc.getElementById('p-dots');
+    const sessEl = doc.getElementById('p-sess');
+
+    if (pill) {
+      pill.textContent = isBreak ? 'BREAK' : 'FOCUS';
+      pill.classList.toggle('brk', isBreak);
+    }
+    if (time) time.textContent = `${mins}:${secs}`;
+    if (bar) bar.classList.toggle('brk', isBreak);
+    if (fill) fill.style.width = `${pct}%`;
+
+    if (taskEl) {
+      const task = document.getElementById('pomo-task-input')?.value?.trim() || '';
+      taskEl.textContent = task || (isBreak ? 'Take a breather ☕' : 'Focus session');
+    }
+
+    if (startBtn) {
+      if (isRunning) startBtn.textContent = 'Pause';
+      else if (remainingSeconds < totalSec) startBtn.textContent = 'Resume';
+      else startBtn.textContent = isBreak ? 'Start Break' : 'Start';
+    }
+
+    const data = Storage.get('pomodoro');
+    const today = new Date().toISOString().slice(0, 10);
+    const todaySess = data.lastDate === today ? (data.todaySessions || 0) : 0;
+    if (dotsEl) {
+      const filled = todaySess > 0 && todaySess % 4 === 0 ? 4 : todaySess % 4;
+      dotsEl.innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < filled ? 'f' : ''}"></i>`).join('');
+    }
+    if (sessEl) sessEl.textContent = `Today: ${todaySess} (${data.lastDate === today ? (data.todayMinutes || 0) : 0}m)`;
   }
 
   function playNotification() {
@@ -519,5 +812,5 @@ const Pomodoro = (() => {
     }
   }
 
-  return { init, toggleTimer, resetTimer, skipPhase, isPhoneDevice };
+  return { init, toggleTimer, resetTimer, skipPhase, isPhoneDevice, togglePiP, syncPiPTheme };
 })();

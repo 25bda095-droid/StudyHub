@@ -53,6 +53,7 @@ const App = (() => {
     Storage.set('settings', settings);
     document.documentElement.setAttribute('data-theme', settings.theme);
     updateThemeIcon(settings.theme);
+    if (typeof Pomodoro !== 'undefined' && Pomodoro.syncPiPTheme) Pomodoro.syncPiPTheme();
   }
 
   function updateThemeIcon(theme) {
@@ -258,6 +259,7 @@ const App = (() => {
       else if (e.key === ' ') { e.preventDefault(); Pomodoro.toggleTimer(); }
       else if (e.key === 's' || e.key === 'S') Pomodoro.skipPhase();
       else if (e.key === 'r' || e.key === 'R') Pomodoro.resetTimer();
+      else if (e.key === 'p' || e.key === 'P') Pomodoro.togglePiP();
 
       if (e.ctrlKey || e.metaKey) {
         if (e.key === 'e' || e.key === 'E') { e.preventDefault(); Storage.exportAll(); toast('JSON backup downloaded!', 'success'); }
