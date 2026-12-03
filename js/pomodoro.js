@@ -671,7 +671,7 @@ const Pomodoro = (() => {
         if (pipSilentCtx.state === 'suspended') await pipSilentCtx.resume();
         const osc = pipSilentCtx.createOscillator();
         const gain = pipSilentCtx.createGain();
-        gain.gain.value = 0.0001;
+        gain.gain.value = 0.00001;
         const dest = pipSilentCtx.createMediaStreamDestination();
         osc.connect(gain).connect(dest);
         osc.start();
@@ -681,7 +681,8 @@ const Pomodoro = (() => {
     } catch {}
 
     pipVideo.srcObject = stream;
-    pipVideo.muted = true;
+    pipVideo.muted = false;
+    pipVideo.volume = 0.01;
     isSyncingVideo = true;
     await pipVideo.play();
     isSyncingVideo = false;
