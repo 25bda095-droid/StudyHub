@@ -26,6 +26,9 @@ const Pomodoro = (() => {
   let pipCanvas = null;
   let pipVideo = null;
   let pipVideoActive = false;
+  let pipDrawTimer = null;
+  let pipSilentCtx = null;
+  let isSyncingVideo = false;
 
   function isPhoneDevice() {
     const ua = navigator.userAgent || '';
@@ -229,6 +232,8 @@ const Pomodoro = (() => {
     document.getElementById('timer-skip').addEventListener('click', skipPhase);
     const pipBtn = document.getElementById('timer-pip');
     if (pipBtn) pipBtn.addEventListener('click', togglePiP);
+    const pipCloseBtn = document.getElementById('pip-video-close');
+    if (pipCloseBtn) pipCloseBtn.addEventListener('click', closePiP);
 
     const exitFocusBtn = document.getElementById('phone-focus-exit');
     if (exitFocusBtn) exitFocusBtn.addEventListener('click', exitPhoneFocusMode);
@@ -536,26 +541,16 @@ const Pomodoro = (() => {
         mountPiPWindow(win);
         return;
       } catch (e) {
-        console.warn('Document PiP unavailable, trying fallback:', e);
+        console.warn('Document PiP unavailable, trying Video PiP:', e);
       }
     }
 
-    // Tier 2: Canvas -> Video Picture-in-Picture (Safari / older Chromium)
-    if (document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture) {
-      try {
-        await openCanvasVideoPiP();
-        return;
-      } catch (e) {
-        console.warn('Video PiP unavailable, trying detached popup:', e);
-      }
-    }
-
-    // Tier 3: Detached resizable mini-window (Firefox & universal fallback)
-    const popup = window.open('', 'StudyHubMiniTimer', 'popup=yes,width=330,height=280,resizable=yes');
-    if (popup) {
-      mountPiPWindow(popup);
-    } else {
-      App.toast('Allow pop-ups for StudyHub to open the floating timer.', 'error');
+    // Tier 2: Visible Canvas-Video Stream for Firefox native PiP (hover toggle / Ctrl+Shift+]) & Safari Video PiP
+    try {
+      await openCanvasVideoPiP();
+    } catch (e) {
+      console.warn('Canvas Video PiP failed:', e);
+      App.toast('Could not start Picture-in-Picture video stream.', 'error');
     }
   }
 
@@ -642,27 +637,63 @@ const Pomodoro = (() => {
   async function openCanvasVideoPiP() {
     if (!pipCanvas) {
       pipCanvas = document.createElement('canvas');
-      pipCanvas.width = 480;
-      pipCanvas.height = 270;
+      pipCanvas.width = 640;
+      pipCanvas.height = 360;
     }
-    if (!pipVideo) {
-      pipVideo = document.createElement('video');
-      pipVideo.muted = true;
-      pipVideo.playsInline = true;
-      pipVideo.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
-      document.body.appendChild(pipVideo);
+
+    const card = document.getElementById('pip-video-card');
+    if (card) card.style.display = 'flex';
+
+    pipVideo = document.getElementById('pip-video-el');
+    if (!pipVideo) throw new Error('Missing #pip-video-el');
+
+    if (!pipVideo.dataset.bound) {
+      pipVideo.dataset.bound = '1';
       pipVideo.addEventListener('leavepictureinpicture', () => {
-        cleanupCanvasVideoPiP();
         updatePiPButton();
+      });
+      pipVideo.addEventListener('play', () => {
+        if (!isSyncingVideo && !isRunning) startTimer(false);
+      });
+      pipVideo.addEventListener('pause', () => {
+        if (!isSyncingVideo && isRunning && pipVideoActive) pauseTimer();
       });
     }
 
     drawCanvasFrame();
-    const stream = pipCanvas.captureStream(2);
+    const stream = pipCanvas.captureStream(4);
+
+    // Attach a silent Web Audio track so Firefox detects audio and displays its native PiP toggle
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtor) {
+        if (!pipSilentCtx) pipSilentCtx = new AudioCtor();
+        if (pipSilentCtx.state === 'suspended') await pipSilentCtx.resume();
+        const osc = pipSilentCtx.createOscillator();
+        const gain = pipSilentCtx.createGain();
+        gain.gain.value = 0.0001;
+        const dest = pipSilentCtx.createMediaStreamDestination();
+        osc.connect(gain).connect(dest);
+        osc.start();
+        const track = dest.stream.getAudioTracks()[0];
+        if (track) stream.addTrack(track);
+      }
+    } catch {}
+
     pipVideo.srcObject = stream;
+    pipVideo.muted = true;
+    isSyncingVideo = true;
     await pipVideo.play();
-    await pipVideo.requestPictureInPicture();
+    isSyncingVideo = false;
     pipVideoActive = true;
+
+    clearInterval(pipDrawTimer);
+    pipDrawTimer = setInterval(drawCanvasFrame, 500);
+
+    // If browser supports JS-triggered Video PiP (Chrome/Safari/Edge), launch immediately
+    if (document.pictureInPictureEnabled && typeof pipVideo.requestPictureInPicture === 'function') {
+      try { await pipVideo.requestPictureInPicture(); } catch {}
+    }
 
     if ('mediaSession' in navigator) {
       try {
@@ -677,7 +708,11 @@ const Pomodoro = (() => {
 
   function cleanupCanvasVideoPiP() {
     pipVideoActive = false;
+    clearInterval(pipDrawTimer);
+    const card = document.getElementById('pip-video-card');
+    if (card) card.style.display = 'none';
     if (pipVideo) {
+      isSyncingVideo = true;
       try {
         if (pipVideo.srcObject) {
           pipVideo.srcObject.getTracks().forEach(t => t.stop());
@@ -685,6 +720,7 @@ const Pomodoro = (() => {
         }
         pipVideo.pause();
       } catch {}
+      isSyncingVideo = false;
     }
   }
 
@@ -704,35 +740,49 @@ const Pomodoro = (() => {
     ctx.fillRect(0, 0, w, h);
 
     ctx.fillStyle = sf;
-    ctx.fillRect(20, 20, w - 40, h - 40);
+    ctx.beginPath();
+    ctx.roundRect(24, 24, w - 48, h - 48, 28);
+    ctx.fill();
 
     const totalSec = (isBreak ? breakMinutes : focusMinutes) * 60;
     const pct = totalSec > 0 ? Math.max(0, Math.min(1, 1 - remainingSeconds / totalSec)) : 0;
 
     // Progress bar
     ctx.fillStyle = isDark ? '#3a2e28' : '#f3eadb';
-    ctx.fillRect(48, h - 52, w - 96, 10);
+    ctx.beginPath();
+    ctx.roundRect(72, h - 76, w - 144, 12, 6);
+    ctx.fill();
     ctx.fillStyle = ac;
-    ctx.fillRect(48, h - 52, (w - 96) * pct, 10);
+    if (pct > 0) {
+      ctx.beginPath();
+      ctx.roundRect(72, h - 76, Math.max(12, (w - 144) * pct), 12, 6);
+      ctx.fill();
+    }
 
-    // Phase label
+    // Phase pill
     ctx.fillStyle = ac;
-    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 58, 52, 116, 32, 16);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 17px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(isBreak ? 'BREAK' : 'FOCUS', w / 2, 66);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isBreak ? 'BREAK' : 'FOCUS', w / 2, 68);
 
     // Countdown
     const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
     const secs = String(remainingSeconds % 60).padStart(2, '0');
     ctx.fillStyle = tx;
-    ctx.font = 'bold 82px Georgia, serif';
-    ctx.fillText(`${mins}:${secs}`, w / 2, 154);
+    ctx.font = 'bold 112px Georgia, serif';
+    ctx.fillText(`${mins}:${secs}`, w / 2, 168);
 
-    // Task
+    // Task + Running status
     const task = document.getElementById('pomo-task-input')?.value?.trim() || (isBreak ? 'Take a breather' : 'Stay focused');
+    const statusLabel = isRunning ? '● Running' : '❚❚ Paused';
     ctx.fillStyle = mu;
-    ctx.font = '18px system-ui, sans-serif';
-    ctx.fillText(task.slice(0, 36), w / 2, 196);
+    ctx.font = '20px system-ui, sans-serif';
+    ctx.fillText(`${statusLabel} · ${task.slice(0, 32)}`, w / 2, 244);
   }
 
   function syncPiPTheme() {

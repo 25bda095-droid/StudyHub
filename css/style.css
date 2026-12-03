@@ -448,6 +448,25 @@ html[data-device="phone"] .desktop-only-btn { display: none; }
 .btn.g.pip-on { background: var(--ac); color: #fff; border-color: var(--ac); }
 body.phone-focus-locked { overflow: hidden; }
 
+.pip-video-card {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--bd);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pip-video-card video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 150px;
+  border-radius: 10px;
+  background: #241c18;
+  display: block;
+}
+
 .phone-focus-exit {
   display: none;
   position: fixed;
